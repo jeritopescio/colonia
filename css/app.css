@@ -1089,3 +1089,18 @@ details.hechas summary { cursor: pointer; color: var(--b-soft); margin-bottom: 6
 .dev input[type=range] { width: 100%; accent-color: var(--ink); }
 .dev select { font: inherit; padding: 4px 8px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); }
 .proto { font-size: .82rem; color: var(--on-sky-soft); text-align: center; }
+
+/* ---------- economía (28/11): desafíos, viento a favor, martes, podio de la semana ---------- */
+.desafios { display: grid; gap: 10px; }
+.desafio { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.desafio .d-t { font-weight: 600; }
+.desafio .bar { display: block; grid-column: 1; }
+.desafio .small { justify-self: end; }
+.desafio.ok .d-t { color: var(--muted, #6b5f80); }
+.desafio.ok .bar i { background: var(--mint); }
+.top .chip .x2 { font-size: .7rem; font-weight: 800; margin-left: 5px; padding: 1px 5px; border-radius: 8px; background: var(--mint); color: var(--ink); line-height: 1.2; }
+.viento-nota { margin: 0; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--mint) 45%, transparent); }
+.card.martes { display: grid; gap: 2px; --c: var(--rose); text-align: center; }
+s.tachado { opacity: .55; margin-right: 2px; }
+.podio-p .premio-sem { opacity: .8; }
+.semana-pasada { text-align: center; }

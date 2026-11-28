@@ -191,6 +191,10 @@ window.STORE = (function () {
   // Los días que cubrió un salvavidas cuentan para la racha (no como días en la app).
   const diasConSalvavidas = (days, ach) => new Set([...(days || []), ...Object.keys(ach || {}).filter((k) => k.startsWith('salvado:')).map((k) => k.slice(8))]);
   const diaMenos = (dia, n) => { const d = new Date(dia + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  // El día (de Argentina) de una fecha ISO, el lunes de la semana de un día, y si es martes de liquidación.
+  const arDia = (iso) => (iso && Date.parse(iso) ? new Date(Date.parse(iso) - 3 * 36e5).toISOString().slice(0, 10) : '');
+  const lunesDe = (dia) => diaMenos(dia, (new Date(dia + 'T12:00:00Z').getUTCDay() + 6) % 7);
+  const esMartes = (dia) => new Date((dia || window.SKY.arDate()) + 'T12:00:00Z').getUTCDay() === D.MARTES.dia;
   // Al entrar: si ayer no entraste pero anteayer sí, y tenés un salvavidas (y no usaste otro en la última semana), te cubre ayer.
   function usarSalvavidas(hoy) {
     const set = diasConSalvavidas(s.days, s.ach), ayer = diaMenos(hoy, 1), anteayer = diaMenos(hoy, 2);
@@ -259,6 +263,55 @@ window.STORE = (function () {
   addEventListener('online', () => { if (client) { pull().then(emit).catch(() => {}); uploadPending(); } });
 
   const others = () => s.cache.players;
+  // Viento a favor: si estás en la mitad de abajo de la tabla (por experiencia), todo lo que ganás vale doble.
+  function viento() {
+    if (!s.me) return 1;
+    const arriba = D.PEOPLE.filter((p) => p.id !== s.me && api.xpOf(p.id) > s.xp).length;
+    return arriba >= Math.ceil(D.PEOPLE.length / 2) ? D.VIENTO.x : 1;
+  }
+  const gana = (n, m) => Math.round(n * (m || viento()));
+  // ---------- desafíos del día ----------
+  // Los de un día salen de la fecha (los mismos para todos). Lo que llevás hoy va en ach.desafios = { d, p, v, ok }:
+  // p = cuentas del día, v = altarcitos que visitaste hoy, ok = los que ya cobraste.
+  function desafiosDe(dia) {
+    const r = seeded('desafios' + dia), usados = new Set();
+    return ['facil', 'medio', 'dificil'].map((nivel) => {
+      const g = D.DESAFIOS[nivel], ops = g.lista.filter((x) => !usados.has(x.k)), x = ops[Math.floor(r() * ops.length)];
+      usados.add(x.k);
+      return Object.assign({ nivel, c: g.c, xp: g.xp }, x);
+    });
+  }
+  function estadoDesafios() {
+    const hoy = window.SKY.arDate();
+    if (!s.ach.desafios || s.ach.desafios.d !== hoy) s.ach.desafios = { d: hoy, p: {}, v: [], ok: [] };
+    return s.ach.desafios;
+  }
+  function progreso(k, e) {
+    if (k === 'reac') return Object.keys(s.reac).filter((f) => s.reacT[f] && arDia(s.reacT[f]) === e.d).length;
+    if (k === 'visitas') return (e.v || []).length;
+    return (e.p || {})[k] || 0;
+  }
+  function avanzar(k, n = 1, quien) {
+    if (!s.me) return;
+    const e = estadoDesafios();
+    if (!desafiosDe(e.d).some((x) => x.k === k && !e.ok.includes(x.id))) return;
+    if (k === 'visitas') { if (!quien || e.v.includes(quien)) return; e.v.push(quien); } else if (k !== 'reac') e.p[k] = (e.p[k] || 0) + n;
+    revisarDesafios(e);
+  }
+  function revisarDesafios(e) {
+    if (!s.me) return [];
+    e = e || estadoDesafios();
+    const nuevos = [];
+    desafiosDe(e.d).forEach((x) => {
+      if (e.ok.includes(x.id) || progreso(x.k, e) < x.meta) return;
+      e.ok.push(x.id);
+      const m = viento(), c = gana(x.c, m);
+      s.coins += c;
+      nuevos.push(Object.assign({}, x, { c, xpRes: sumarXp(gana(x.xp, m)) }));
+    });
+    if (nuevos.length) { save(); pushMe(); if (api.alDesafio) nuevos.forEach((x) => api.alDesafio(x)); }
+    return nuevos;
+  }
   // Suma experiencia y, si pasaste de nivel, un sobre por cada nivel nuevo.
   function sumarXp(n) {
     const antes = s.xp, nivelAntes = levelOf(antes);
@@ -380,7 +433,7 @@ window.STORE = (function () {
     },
     leerBotella(id) {
       if (!id || (s.leidas || []).includes(id)) return false;
-      s.leidas = (s.leidas || []).concat(id); s.coins += D.BOTELLA_AMIGO;
+      s.leidas = (s.leidas || []).concat(id); s.coins += gana(D.BOTELLA_AMIGO);
       save(); pushMe();
       return true;
     },
@@ -450,9 +503,9 @@ window.STORE = (function () {
     },
     loteAncho(pid) { const n = api.lote(pid); return n ? D.LOTES[n - 1].ancho : 1; },
     comprarLote() {
-      const it = D.LOTES[api.lote()];
-      if (!it || s.coins < it.p || levelOf(s.xp) + 1 < it.lv) return null;
-      s.coins -= it.p; s.ach.lote = api.lote() + 1;
+      const it = D.LOTES[api.lote()], p = it && api.precio(it);
+      if (!it || s.coins < p || levelOf(s.xp) + 1 < it.lv) return null;
+      s.coins -= p; s.ach.lote = api.lote() + 1;
       save(); pushMe();
       return it;
     },
@@ -486,9 +539,85 @@ window.STORE = (function () {
       const i = +String(k).slice(1), id = String(k)[0] === 'o' && s.owned[i];
       if (!id) return 0;
       const it = D.SHOP.find((x) => x.id === id) || D.SHOP.find((x) => x.id === D.ALIAS[id]);
-      const c = it ? D.precioVenta(it) : 0;
-      s.owned[i] = null; delete s.place[k]; s.coins += c; save(); pushMe();
+      const c = api.precioVentaDe(k, it);
+      s.owned[i] = null; delete s.place[k]; delete s.ach['pago:' + k]; s.coins += c; save(); pushMe();
       return c;
+    },
+    precioVentaDe(k, it) {
+      if (!it) return 0;
+      const pago = s.ach['pago:' + k], c = D.precioVenta(it);
+      return pago != null ? Math.min(c, Math.round(pago * 0.8)) : c;
+    },
+    precio(it) { return esMartes() ? Math.round(it.p * (1 - D.MARTES.rebaja)) : it.p; },
+    martes() { return esMartes(); },
+    viento() { return viento(); },
+    gana(n) { return gana(n); },
+    // Desafíos de hoy, con cuánto llevás de cada uno (y lo que pagan, con viento a favor si lo tenés).
+    desafios() {
+      const e = estadoDesafios(), m = viento();
+      return desafiosDe(e.d).map((x) => Object.assign({}, x, { v: Math.min(x.meta, progreso(x.k, e)), ok: e.ok.includes(x.id), c: gana(x.c, m), xp: gana(x.xp, m) }));
+    },
+    desafio(k, n) { avanzar(k, n); },
+    // Reacciones que pagan: por cada reacción nueva que te ponen (menos las ❌), 1 moneda, hasta 20 por día.
+    cobrarReacciones(nuevas) {
+      if (!s.me) return 0;
+      const k = 'reacPaga:' + window.SKY.arDate(), ya = s.ach[k] || 0;
+      const n = Math.min(nuevas.filter((x) => x.r !== 'no').length, D.REAC_PAGA.tope - ya);
+      if (n <= 0) return 0;
+      s.ach[k] = ya + n;
+      const c = gana(n * D.REAC_PAGA.c);
+      s.coins += c;
+      return c;
+    },
+    // ---------- la semana ----------
+    lunes(dia) { return lunesDe(dia || window.SKY.arDate()); },
+    // Los puntos de participación de pid en la semana que arranca el lunes dado (fotos, regalos y reacciones por su fecha).
+    puntosSemana(pid, lunes) {
+      const hasta = diaMenos(lunes, -7), en = (d) => d >= lunes && d < hasta, P = D.PUNTOS;
+      let fotos, regalos, reacciones, dias;
+      if (!live && pid !== s.me) {
+        const st = api.stats(pid), r = seeded(pid + lunes)();
+        [fotos, regalos, reacciones, dias] = [Math.round(st.fotos * r), Math.round(st.regalos * r), Math.round(st.reacciones * r), Math.min(7, st.dias)];
+      } else {
+        const figs = live ? s.cache.figs.filter((x) => x.jugador === pid) : [];
+        fotos = figs.filter((x) => en(arDia(x.creada)) && !api.desaprobada(pid, x.mision)).length;
+        if (pid === s.me && en(window.SKY.arDate())) fotos += Object.entries(s.photos).filter(([m, u]) => String(u).startsWith('data:') && !figs.some((x) => x.mision === m)).length;
+        regalos = live ? s.cache.regalos.filter((g) => g.de === pid && en(arDia(g.creado))).length : 0;
+        const rt = reacTDe(pid);
+        reacciones = Object.keys(reacDe(pid)).filter((f) => rt[f] && en(arDia(rt[f]))).length;
+        const days = pid === s.me ? s.days : (((s.cache.players[pid] || {}).datos || {}).days || []);
+        dias = days.filter(en).length;
+      }
+      return { fotos, regalos, reacciones, dias, pts: fotos * P.fotos + regalos * P.regalos + reacciones * P.reacciones + dias * P.dias };
+    },
+    // Cómo terminó una semana: los 3 primeros y el que más mejoró (fuera del podio). El primero que lo calcula lo anota
+    // (ach.semanaRes:<lunes>) y todos usan ese, así nadie ve otro resultado.
+    resultadoSemana(lunes) {
+      const k = 'semanaRes:' + lunes;
+      for (const p of D.PEOPLE) {
+        const v = api.achDe(p.id)[k];
+        if (v) { const [a, b] = String(v).split('|'); return { podio: a ? a.split(',') : [], mejoro: b || null }; }
+      }
+      const antes = diaMenos(lunes, 7), nombre = (id) => (D.PEOPLE.find((p) => p.id === id) || {}).n || id;
+      const filas = D.PEOPLE.map((p) => ({ id: p.id, pts: api.puntosSemana(p.id, lunes).pts, antes: api.puntosSemana(p.id, antes).pts }))
+        .sort((a, b) => b.pts - a.pts || nombre(a.id).localeCompare(nombre(b.id)));
+      const podio = filas.filter((f) => f.pts > 0).slice(0, 3).map((f) => f.id);
+      const m = filas.filter((f) => !podio.includes(f.id) && f.pts > f.antes).sort((a, b) => (b.pts - b.antes) - (a.pts - a.antes))[0];
+      const res = { podio, mejoro: m ? m.id : null };
+      if (s.me && live && podio.length) { s.ach[k] = podio.join(',') + '|' + (res.mejoro || ''); save(); pushMe(); }
+      return res;
+    },
+    // El lunes (o el primer día que entres en la semana), lo que ganaste en la semana que pasó.
+    cobrarSemana() {
+      if (!s.me) return null;
+      const pasada = diaMenos(lunesDe(window.SKY.arDate()), 7);
+      if (pasada < D.SEMANA.desde || s.ach['semana:' + pasada]) return null;
+      const res = api.resultadoSemana(pasada), puesto = res.podio.indexOf(s.me), mejoro = res.mejoro === s.me;
+      if (!res.podio.length) return null; // todavía no cargó lo de todos: se cobra después
+      s.ach['semana:' + pasada] = 1;
+      const c = gana((puesto >= 0 ? D.SEMANA.premios[puesto] : 0) + (mejoro ? D.SEMANA.mejoro : 0));
+      s.coins += c; save(); pushMe();
+      return { c, puesto, mejoro, res };
     },
 
     // Lo que hizo cada persona en la app: para el balance, el ranking y las menciones de honor.
@@ -530,7 +659,7 @@ window.STORE = (function () {
     reaccionar(foto, r) {
       if (s.reac[foto] === r) { delete s.reac[foto]; delete s.reacT[foto]; } else { s.reac[foto] = r; s.reacT[foto] = new Date().toISOString(); }
       api.contar('reacciones');
-      save(); pushMe();
+      save(); pushMe(); revisarDesafios();
     },
     miReaccion(foto) { return api.vigente(s.me, foto) ? s.reac[foto] || null : null; },
     // ¿La reacción de pid a esta foto es de la foto que hay ahora?
@@ -551,7 +680,7 @@ window.STORE = (function () {
     cruces: CRUCES,
     // ---------- cuentas para el wrapped ----------
     // Cuántas veces (o cuántos segundos) hacés cada cosa. Quedan en datos.cuentas y se suben cada tanto.
-    contar(k, n = 1) { if (!s.me || !n) return; s.cuentas[k] = (s.cuentas[k] || 0) + n; save(); subirCuentas(); },
+    contar(k, n = 1) { if (!s.me || !n) return; s.cuentas[k] = (s.cuentas[k] || 0) + n; if (k === 'mar.notas') avanzar('notas', n); save(); subirCuentas(); },
     record(k, n) { if (!s.me || (s.cuentas[k] || 0) >= n) return; s.cuentas[k] = n; save(); subirCuentas(); },
     cuentas(pid) { return pid === s.me || !pid ? s.cuentas : live ? (((s.cache.players[pid] || {}).datos || {}).cuentas || {}) : {}; },
     // Las que otros pusieron en tus fotos y todavía no viste (el aviso sale una sola vez, también desde otro celu).
@@ -583,13 +712,13 @@ window.STORE = (function () {
       if (pool.length) {
         it = pool[Math.floor(Math.random() * pool.length)];
         s.recuerdos.push(it.id);
-        if (it.suerte) s.coins += it.suerte;
+        if (it.suerte) { it = Object.assign({}, it, { suerte: gana(it.suerte) }); s.coins += it.suerte; }
         if (it.mala) s.sobres += 1;
-      } else s.coins += D.COLECCION.sobres.repetido;
+      } else { const c = gana(D.COLECCION.sobres.repetido); s.coins += c; it = { repetido: true, c }; }
       save(); pushMe();
-      return it || { repetido: true };
+      return it;
     },
-    visitar(pid) { api.contar('visitas'); if (!s.visitas.includes(pid)) { s.visitas.push(pid); save(); pushMe(); } },
+    visitar(pid) { api.contar('visitas'); avanzar('visitas', 1, pid); if (!s.visitas.includes(pid)) { s.visitas.push(pid); save(); pushMe(); } },
     // Qué hiciste con cada persona: reaccionar a una foto suya, visitar su altarcito, regalarle algo.
     conAmigo(pid) {
       return {
@@ -603,7 +732,7 @@ window.STORE = (function () {
       if (s.amigos.includes(pid)) return false;
       s.amigos.push(pid);
       const todos = D.PEOPLE.filter((p) => p.id !== s.me).every((p) => s.amigos.includes(p.id));
-      if (todos && !s.ach['amigos:todos']) { s.ach['amigos:todos'] = 1; s.coins += D.COLECCION.amigos.premio; }
+      if (todos && !s.ach['amigos:todos']) { s.ach['amigos:todos'] = 1; s.coins += gana(D.COLECCION.amigos.premio); }
       save(); pushMe();
       return todos ? 'todos' : true;
     },
@@ -614,7 +743,7 @@ window.STORE = (function () {
     hallar(tipo, dia, i, c) {
       if (api.hallado(tipo, dia)) return false;
       s.hallazgos = Object.assign({}, s.hallazgos, { [tipo]: api.hallazgos(tipo).concat({ dia, i }) });
-      s.coins += c; save(); pushMe();
+      s.coins += gana(c); save(); pushMe();
       return true;
     },
     // Cosas que se ven una sola vez por persona (también desde otro celu): se anotan en ach.
@@ -662,7 +791,7 @@ window.STORE = (function () {
       if (!s.me) return null;
       const hoy = window.SKY.arDate();
       if (s.ach['barco:' + hoy]) return null;
-      const c = D.BARCO.c + D.BARCO.porNivel * nv;
+      const c = gana(D.BARCO.c + D.BARCO.porNivel * nv);
       s.ach['barco:' + hoy] = 1; s.ach.barcos = (s.ach.barcos || 0) + 1;
       s.ach.barcoNivelMax = Math.max(s.ach.barcoNivelMax || 0, nv);
       s.coins += c; s.sobres = (s.sobres || 0) + D.BARCO.s;
@@ -677,14 +806,14 @@ window.STORE = (function () {
     cuentaDe(pid, k) { const c = !pid || pid === s.me ? s.cuentas : live ? (((s.cache.players[pid] || {}).datos || {}).cuentas || {}) : {}; return c[k] || 0; },
     setCartelAvioneta(t) { t = String(t || '').trim().slice(0, 40); if (t) s.ach.avioneta = t; else delete s.ach.avioneta; save(); pushMe(); },
     // el paquete del helicóptero: el primero que lo toca cobra 15 monedas (una vez por paquete)
-    agarrarPaquete(c) { if (!s.me || s.ach['paquete:' + c]) return 0; s.ach['paquete:' + c] = 1; s.coins += 15; api.contar('mar.paquetes'); save(); pushMe(); return 15; },
+    agarrarPaquete(c) { if (!s.me || s.ach['paquete:' + c]) return 0; s.ach['paquete:' + c] = 1; const m = gana(15); s.coins += m; api.contar('mar.paquetes'); save(); pushMe(); return m; },
     // el cofre maldito: una vez por día; monedas (10 a 40) o una gaviota en la cabeza por una hora
     abrirCofre() {
       const k = 'cofre:' + window.SKY.arDate();
       if (!s.me || s.ach[k]) return null;
       s.ach[k] = 1; api.contar('mar.cofres');
       let r;
-      if (Math.random() < 0.6) { const c = 10 + Math.floor(Math.random() * 31); s.coins += c; r = { c }; } else { s.ach.maldicion = Date.now() + 3600e3; r = { maldicion: s.ach.maldicion }; }
+      if (Math.random() < 0.6) { const c = gana(10 + Math.floor(Math.random() * 31)); s.coins += c; r = { c }; } else { s.ach.maldicion = Date.now() + 3600e3; r = { maldicion: s.ach.maldicion }; }
       save(); pushMe();
       return r;
     },
@@ -700,8 +829,9 @@ window.STORE = (function () {
     },
     cobrarPremio(cat) {
       if (!s.me || s.ach['premio:' + cat]) return 0;
-      s.ach['premio:' + cat] = 1; s.coins += D.PREMIOS.c; save(); pushMe();
-      return D.PREMIOS.c;
+      const c = gana(D.PREMIOS.c);
+      s.ach['premio:' + cat] = 1; s.coins += c; save(); pushMe();
+      return c;
     },
     // Para el wrapped: las reacciones que puso cada uno y los regalos que hizo.
     reacDe(pid) { return reacDe(pid) || {}; },
@@ -736,18 +866,20 @@ window.STORE = (function () {
       if (!s.me || s.ach['hora:' + dia]) return 0;
       const q = api.horaQuienes(dia, desde, hasta);
       if (!q.has(s.me) || q.size < D.HORA.minimo) return 0;
-      s.ach['hora:' + dia] = 1; s.coins += D.HORA.c;
+      const c = gana(D.HORA.c);
+      s.ach['hora:' + dia] = 1; s.coins += c;
       save(); pushMe();
-      return D.HORA.c;
+      return c;
     },
     // El brindis con la heladerita (3 o más a la vez): 5 monedas, una vez por día.
     brindar() {
       if (!s.me) return 0;
       const k = 'brindis:' + window.SKY.arDate();
       if (s.ach[k]) return 0;
-      s.ach[k] = 1; s.coins += 5; api.contar('mar.brindis');
+      const c = gana(5);
+      s.ach[k] = 1; s.coins += c; api.contar('mar.brindis');
       save(); pushMe();
-      return 5;
+      return c;
     },
     // El récord de la colonia en algo que cuenta cada uno (el más alto de todos).
     maxDeTodos(k) {
@@ -759,10 +891,11 @@ window.STORE = (function () {
     sirenaHoy() { return !!s.ach['sirena:' + window.SKY.arDate()]; },
     atraparSirena() {
       if (!s.me || api.sirenaHoy()) return 0;
-      s.ach['sirena:' + window.SKY.arDate()] = 1; s.coins += D.SIRENA;
+      const c = gana(D.SIRENA);
+      s.ach['sirena:' + window.SKY.arDate()] = 1; s.coins += c;
       api.contar('mar.sirenas');
       save(); pushMe();
-      return D.SIRENA;
+      return c;
     },
     marcar(k) { s.ach[k] = 1; save(); pushMe(); },
 
@@ -806,9 +939,11 @@ window.STORE = (function () {
       const out = [];
       if (!first) api.contar('fotos.cambiadas');
       if (first) {
+        const vt = viento(), c = gana(10, vt);
+        xp = gana(xp, vt);
         s.ach['xp:' + mid] = xp; // para saber cuánto descontar si la desaprueban
         if (mid.startsWith('hora-')) s.ach['horaEn:' + mid.slice(5)] = Date.now(); // cuándo la subió (para el premio de la Hora Colonia)
-        s.xp += xp; s.coins += 10; out.push({ xp, coins: 10 });
+        s.xp += xp; s.coins += c; out.push({ xp, coins: c });
         // Cada 2 fotos de misiones, un sobre del baúl (se cuenta desde el 23/11, no hacia atrás).
         s.ach.fotosSobre = (s.ach.fotosSobre || 0) + 1;
         if (s.ach.fotosSobre >= 2) { s.ach.fotosSobre = 0; s.sobres = (s.sobres || 0) + 1; out.push({ sobre: 1 }); }
@@ -816,22 +951,25 @@ window.STORE = (function () {
         if (m) {
           const all = D.MISSIONS.filter((x) => x.s === m.s);
           const key = 'serie-' + m.s;
-          if (all.every((x) => s.photos[x.id]) && !s.ach[key]) { s.ach[key] = 1; s.coins += D.ACH.serie.c; out.push({ ach: 'serie', serie: m.s }); }
+          if (all.every((x) => s.photos[x.id]) && !s.ach[key]) { const c = gana(D.ACH.serie.c, vt); s.ach[key] = 1; s.coins += c; out.push({ ach: 'serie', serie: m.s, c }); }
         }
       }
       const subio = levelOf(s.xp) - before;
       if (subio > 0) s.sobres = (s.sobres || 0) + subio;
       save(); pushMe(); uploadPending();
+      if (first) setTimeout(() => avanzar('fotos'), 2500); // después del cartel de la figurita
       return { out, levelUp: subio > 0 ? levelOf(s.xp) : null };
     },
 
     buy(item, to) {
-      if (s.coins < item.p) return false;
-      s.coins -= item.p;
+      const p = api.precio(item);
+      if (s.coins < p) return false;
+      s.coins -= p;
       if (to && to !== s.me) {
-        if (!s.ach.regalo) { s.ach.regalo = 1; s.coins += D.ACH.regalo.c; }
+        const vt = viento();
+        if (!s.ach.regalo) { s.ach.regalo = 1; s.coins += gana(D.ACH.regalo.c, vt); }
         s.ach.regalados = Math.max(api.regalosHechos(), s.ach.regalados || 0) + 1;
-        const xpGanada = sumarXp(D.xpRegalo(item.p)); // regalar suma experiencia (comprar para vos, no)
+        const xpGanada = sumarXp(gana(D.xpRegalo(p), vt)); // regalar suma experiencia (comprar para vos, no)
         // Se agrega enseguida a lo guardado, así aparece en su altarcito sin esperar.
         api.regaloEnCamino = client
           ? client.from('regalos').insert({ de: s.me, para: to, item: item.id })
@@ -848,7 +986,8 @@ window.STORE = (function () {
         return xpGanada;
       }
       s.owned.push(item.id);
-      api.contar('kiosco.compras'); api.contar('kiosco.gastado', item.p);
+      if (p < item.p) s.ach['pago:o' + (s.owned.length - 1)] = p; // comprado rebajado: se vende al 80% de lo que se pagó
+      api.contar('kiosco.compras'); api.contar('kiosco.gastado', p);
       s.ach['compra:' + item.id] = 1; // para el logro de coleccionista: cuenta cosas distintas, aunque después las vendas
       save(); pushMe();
       return 'o' + (s.owned.length - 1);
@@ -899,8 +1038,9 @@ window.STORE = (function () {
       api.logros(baulTotal).forEach((l) => l.pasos.forEach((p, i) => {
         if (p.ok || l.v < p.meta || (l.id === 'baul' && !baulTotal)) return;
         s.ach['logro:' + l.id + ':' + i] = 1;
-        s.coins += p.c; s.sobres = (s.sobres || 0) + p.s;
-        nuevos.push({ l, i, meta: p.meta, todo: p.todo, c: p.c, s: p.s });
+        const c = gana(p.c);
+        s.coins += c; s.sobres = (s.sobres || 0) + p.s;
+        nuevos.push({ l, i, meta: p.meta, todo: p.todo, c, s: p.s });
       }));
       if (nuevos.length) { save(); pushMe(); }
       return nuevos;
@@ -911,19 +1051,20 @@ window.STORE = (function () {
       const today = window.SKY.arDate();
       const min = window.SKY.arMinute();
       const got = [];
-      const give = (k) => { s.coins += D.ACH[k].c; s.ach[k + ':' + today] = 1; got.push(k); };
+      const pagar = (t, c) => { c = gana(c); s.coins += c; got.push({ t, c }); };
+      const give = (k) => { s.ach[k + ':' + today] = 1; pagar(D.ACH[k].t, D.ACH[k].c); };
       if (!s.ach['sobres:inicio']) { s.ach['sobres:inicio'] = 1; s.sobres = (s.sobres || 0) + D.COLECCION.sobres.inicio; pushMe(); }
       if (!s.days.includes(today)) {
         usarSalvavidas(today);
         s.days.push(today);
         s.sobres = (s.sobres || 0) + 1;
-        give('entrada');
+        // El sueldo del día: sube con la racha (20 + 5 por cada día seguido, hasta 45).
+        const streak = api.streak(), Su = D.SUELDO;
+        s.ach['entrada:' + today] = 1;
+        pagar(streak > 1 ? `Sueldo del día · racha de ${streak} días` : 'Sueldo del día', Math.min(Su.tope, Su.base + Su.porDia * streak));
         if (min < 300) give('noctambulo');
-        const streak = api.streak();
-        if (streak === 2) give('racha2');
-        if (streak >= 3) give('racha3');
         const xpRacha = D.RACHA.xp[Math.min(streak, 5)];
-        api.rachaHoy = xpRacha ? Object.assign({ dias: streak }, sumarXp(xpRacha)) : null;
+        api.rachaHoy = xpRacha ? Object.assign({ dias: streak }, sumarXp(gana(xpRacha))) : null;
       }
       if (min >= 300 && s.am !== today) {
         s.am = today;

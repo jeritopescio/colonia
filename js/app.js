@@ -176,12 +176,12 @@
     if (!S.hallar(tipo, SKY.arDate(), i, h.c)) return;
     forzado[tipo] = false;
     el.classList.add('se-va');
-    SONIDO.monedas(h.c);
+    SONIDO.monedas(S.gana(h.c));
     leerHallazgo(tipo, i, true);
     setTimeout(render, 450);
   }
   function leerHallazgo(tipo, i, nuevo) {
-    const premio = nuevo ? `<span class="chip" style="--c:var(--butter)">+${HZ[tipo].c} <span class="coin"></span></span>` : '';
+    const premio = nuevo ? `<span class="chip" style="--c:var(--butter)">+${S.gana(HZ[tipo].c)} <span class="coin"></span></span>` : '';
     if (tipo === 'botella') {
       const [clave, texto] = HZ.botella.mensajes[i], k = HZ.botella.claves[clave], cif = CIFRAR[clave](texto);
       return sheet(`<div class="hallazgo-hoja">
@@ -447,7 +447,7 @@
     sheet(`<div style="display:grid;gap:12px;justify-items:center;text-align:center">
       <div class="art-big">${ARTE.item(it.id, colorOf({ id: it.id }, S.altar().place[k]))}</div>
       <h2>¿Vendés ${esc(nombreDe(it))}?</h2>
-      <p class="muted" style="margin:0">${it.venta != null ? `Te dan ${venta} monedas.` : `Te devuelven ${venta} monedas, el 80% de lo que costó.`} Se va de tu altarcito.</p>
+      <p class="muted" style="margin:0">${it.venta != null ? `Te dan ${venta} monedas.` : `Te devuelven ${venta} monedas, el 80% de lo que pagaste.`} Se va de tu altarcito.</p>
       <div class="row" style="justify-content:center"><button class="btn ghost" data-close>${NAH}</button><button class="btn" id="siVender" data-mudo style="--c:var(--butter)">Vender por ${venta} <span class="coin"></span></button></div></div>`,
     (bg) => bg.querySelector('#siVender').addEventListener('click', () => {
       const c = S.vender(k);
@@ -468,7 +468,7 @@
     const de = inst.from && person(inst.from);
     const from = de ? `<p class="regalado">${mine ? 'Te lo regaló' : 'Se lo regaló'} <button class="amigo" data-de="${de.id}"><img class="face" src="${face(de.id)}" alt="">${esc(de.n)}</button> ♡</p>` : '';
     // Lo que compraste se puede vender al 80% de su precio; lo regalado, no.
-    const venta = editable && mine && !inst.from && String(k).startsWith('o') ? D.precioVenta(it) : 0;
+    const venta = editable && mine && !inst.from && String(k).startsWith('o') ? S.precioVentaDe(k, it) : 0;
     sheet(`<div style="display:grid;gap:12px;justify-items:center;text-align:center">
       <div class="art-big" id="big">${ARTE.item(id, cur)}</div><h2>${esc(it.n)}</h2>
       ${it.sub ? `<p class="muted" style="margin:-6px 0 0">${esc(it.sub)}</p>` : ''}${from}
@@ -577,8 +577,8 @@
   }
 
   // ---------- balance, ranking y menciones de honor ----------
-  // Puntos: cada foto 3, cada regalo 2, cada reacción y cada día que entraste 1.
-  const PUNTOS = { fotos: 3, regalos: 2, reacciones: 1, dias: 1 };
+  // Puntos: cada foto 3, cada regalo 2, cada reacción y cada día que entraste 1. El podio cuenta los de la semana (de lunes a domingo).
+  const PUNTOS = D.PUNTOS;
   const vez = (n) => (n === 1 ? 'una vez' : `${n} veces`);
   const tipo = (k) => (s) => s.porTipo[k] || 0;
   // [clave, título, cómo se cuenta, de dónde sale el número]
@@ -609,8 +609,11 @@
     if (cambio && location.hash.slice(1) === 'colonia') renderSiArriba();
   }).catch(() => {});
   function ranking() {
-    const filas = D.PEOPLE.map((p) => { const st = S.stats(p.id); return { id: p.id, st, pts: Object.entries(PUNTOS).reduce((t, [k, v]) => t + st[k] * v, 0) }; })
-      .sort((a, b) => b.pts - a.pts || person(a.id).n.localeCompare(person(b.id).n));
+    const lunes = S.lunes();
+    const filas = D.PEOPLE.map((p) => { const st = S.stats(p.id); return { id: p.id, st, sem: S.puntosSemana(p.id, lunes).pts, pts: Object.entries(PUNTOS).reduce((t, [k, v]) => t + st[k] * v, 0) }; });
+    const total = filas.slice().sort((a, b) => b.pts - a.pts || person(a.id).n.localeCompare(person(b.id).n));
+    filas.forEach((f) => { f.puestoTotal = total.indexOf(f) + 1; });
+    filas.sort((a, b) => b.sem - a.sem || b.pts - a.pts || person(a.id).n.localeCompare(person(b.id).n));
     // Fuera del podio, cada persona recibe la mención donde más se destaca frente al resto (cada una se da una sola vez).
     const resto = filas.slice(3), maximo = {}, pares = [], usadas = new Set();
     MENCIONES.forEach(([k, , , v]) => { maximo[k] = Math.max(1, ...filas.map((f) => v(f.st))); });
@@ -629,15 +632,21 @@
   function balanceHTML() {
     const filas = ranking(), yo = filas.find((f) => f.id === S.me), st = yo.st;
     const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-    const podio = filas.slice(0, 3).map((f, i) => `<button class="podio-p p${i + 1}" data-carta="${f.id}" aria-label="${i + 1}º: ${esc(person(f.id).n)}, ${f.pts} puntos">
-      <span class="medalla" aria-hidden="true">${['🥇', '🥈', '🥉'][i]}</span><img class="face" src="${face(f.id)}" alt=""><b>${esc(person(f.id).n)}</b><span class="small">${f.pts} pts</span></button>`);
+    const Sm = D.SEMANA, podio = filas.slice(0, 3).map((f, i) => `<button class="podio-p p${i + 1}" data-carta="${f.id}" aria-label="${i + 1}º de la semana: ${esc(person(f.id).n)}, ${f.sem} puntos">
+      <span class="medalla" aria-hidden="true">${['🥇', '🥈', '🥉'][i]}</span><img class="face" src="${face(f.id)}" alt=""><b>${esc(person(f.id).n)}</b><span class="small">${f.sem} pts</span><span class="small premio-sem">+${Sm.premios[i]} <span class="coin"></span></span></button>`);
     const resto = filas.slice(3).map((f, i) => `<li><span class="pos">${i + 4}</span><img class="face" src="${face(f.id)}" alt="">
-      <span><b>${esc(person(f.id).n)}</b> <span class="chip mencion" style="--c:var(--lav)">${esc(f.mencion.t)}</span><br><span class="small muted">${esc(f.mencion.d)}</span></span><span class="small pts">${f.pts}</span></li>`).join('');
+      <span><b>${esc(person(f.id).n)}</b> <span class="chip mencion" style="--c:var(--lav)">${esc(f.mencion.t)}</span><br><span class="small muted">${esc(f.mencion.d)}</span></span><span class="small pts">${f.sem}</span></li>`).join('');
+    // Cómo terminó la semana pasada (desde la primera semana con premios).
+    const pasada = S.lunes(SKY.arDate()) > Sm.desde ? (() => { const d = new Date(S.lunes() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 7); return d.toISOString().slice(0, 10); })() : null;
+    const rp = pasada && S.resultadoSemana(pasada);
+    const pasadaTxt = rp && rp.podio.length ? `<p class="small semana-pasada" style="margin:0">La semana pasada: ${rp.podio.map((id, i) => `${['🥇', '🥈', '🥉'][i]} ${esc(person(id).n)}`).join(' · ')}${rp.mejoro ? ` · 📈 ${esc(person(rp.mejoro).n)}` : ''}</p>` : '';
     return `<div class="card balance">
-      <div class="spread"><div class="eyebrow">Tu balance</div><span class="chip" style="--c:var(--butter)">${yo.pts} pts · ${filas.indexOf(yo) + 1}º de ${filas.length}</span></div>
-      <p style="margin:0">Subiste ${plural(st.fotos, 'foto', 'fotos')}, mandaste ${plural(st.reacciones, 'reacción', 'reacciones')}, hiciste ${plural(st.regalos, 'regalo', 'regalos')} y entraste ${plural(st.dias, 'día', 'días')}.</p>
-      <div class="eyebrow">Quienes más participan</div>
+      <div class="spread"><div class="eyebrow">Tu balance</div><span class="chip" style="--c:var(--butter)">${yo.sem} pts esta semana · ${filas.indexOf(yo) + 1}º</span></div>
+      <p style="margin:0">Subiste ${plural(st.fotos, 'foto', 'fotos')}, mandaste ${plural(st.reacciones, 'reacción', 'reacciones')}, hiciste ${plural(st.regalos, 'regalo', 'regalos')} y entraste ${plural(st.dias, 'día', 'días')}. En total llevás ${yo.pts} pts: ${yo.puestoTotal}º de ${filas.length} en la tabla de siempre.</p>
+      <div class="eyebrow">El podio de la semana</div>
       <div class="podio">${[podio[1], podio[0], podio[2]].join('')}</div>
+      <p class="small" style="margin:0;text-align:center">Se cierra el domingo a la noche. El lunes cobran los 3 primeros y ${Sm.mejoro} <span class="coin"></span> el que más mejoró.</p>
+      ${pasadaTxt}
       <details class="menciones"${verMenciones ? ' open' : ''}><summary>Menciones de honor para el resto (${filas.length - 3})</summary><ul class="ranking">${resto}</ul></details>
       <p class="small muted" style="margin:0">Cada foto suma 3 puntos, cada regalo 2, y cada reacción y cada día que entrás, 1. Se actualiza en vivo. El 8/12, cuando termine el viaje, sale el wrapped de la colonia.</p></div>`;
   }
@@ -696,7 +705,9 @@
     if (!S.me || !r || r === 'portada' || r === 'quien' || document.hidden) return;
     const nuevas = S.reaccionesNuevas().filter((x) => person(x.de) && REAC_E[x.r]);
     if (!nuevas.length) return;
+    const paga = S.cobrarReacciones(nuevas);
     S.verReacciones(nuevas.map((x) => x.k));
+    if (paga) setTimeout(() => { SONIDO.monedas(paga); toast(`<span class="chip" style="--c:var(--butter)">+${paga} <span class="coin"></span></span><span>Por las reacciones a tus fotos.</span>`, 3500); }, Math.min(3, nuevas.length) * 900 + 300);
     nuevas.slice(0, 3).forEach((x, i) => setTimeout(() => toast(`<img class="face" src="${face(x.de)}" alt="" style="width:40px;height:40px"><span><b>${esc(person(x.de).n)}</b> reaccionó ${REAC_E[x.r]} a tu foto: ${esc(tituloFoto(x.foto.split('/')[1], S.me))}</span>`, 4200), i * 900));
     if (nuevas.length > 3) setTimeout(() => toast(`<span>Y ${nuevas.length - 3} reacciones más a tus fotos. Están en Colonia.</span>`, 4200), 2700);
     SONIDO.plop();
@@ -737,8 +748,9 @@
     <p>Además:</p>
     <ul><li><span>Regalar algo del kiosco (1 XP cada 2 monedas)</span><b>+${D.xpRegalo(8)} a +${D.xpRegalo(Math.max(...D.SHOP.map((x) => x.p)))}</b></li>
       <li><span>Racha: 2.º día seguido entrando</span><b>+${D.RACHA.xp[2]}</b></li><li><span>3.er día</span><b>+${D.RACHA.xp[3]}</b></li><li><span>4.º día</span><b>+${D.RACHA.xp[4]}</b></li>
-      <li><span>5.º día en adelante, y tu foto con borde dorado</span><b>+${D.RACHA.xp[5]}</b></li></ul>
-    <p>Reaccionar y comprar para vos no dan experiencia. Si un día no entrás, la racha vuelve a empezar.</p></div>`;
+      <li><span>5.º día en adelante, y tu foto con borde dorado</span><b>+${D.RACHA.xp[5]}</b></li>
+      <li><span>Desafíos del día</span><b>+${D.DESAFIOS.facil.xp} a +${D.DESAFIOS.dificil.xp}</b></li></ul>
+    <p>Reaccionar y comprar para vos no dan experiencia. Si un día no entrás, la racha vuelve a empezar. Si vas en la mitad de abajo de la tabla, tenés viento a favor: todo vale el doble.</p></div>`;
   // Racha: cómo va y qué trae mañana.
   const rachaTexto = (pid) => {
     const n = S.rachaDe(pid), vos = pid === S.me, sig = D.RACHA.xp[Math.min(n + 1, 5)];
@@ -831,7 +843,7 @@
   function showReward(m, url, res) {
     const r = res.out[0];
     const serie = res.out.find((o) => o.ach === 'serie');
-    const ganadas = (r ? r.coins : 0) + (serie ? D.ACH.serie.c : 0);
+    const ganadas = (r ? r.coins : 0) + (serie ? serie.c : 0);
     if (ganadas) SONIDO.monedas(res.levelUp != null ? ganadas + 30 : ganadas);
     const antes = r ? S.xp - r.xp : S.xp, La = level(antes);
     sheet(`<div class="reward" style="display:grid;gap:12px;justify-items:center">
@@ -842,7 +854,7 @@
           ${barraXp(antes)}<p class="small muted xp-falta">${esc(faltaXp(antes, true))}</p></div>
         <div class="row" style="justify-content:center"><span class="chip" style="--c:var(--butter)">+${r.coins} <span class="coin"></span></span>${res.out.some((o) => o.sobre) ? '<span class="chip" style="--c:var(--rose)">+1 sobre del baúl</span>' : ''}</div>
         <p class="small muted" style="margin:0">${res.out.some((o) => o.sobre) ? 'Cada 2 fotos de misiones te llega un sobre.' : 'Con una foto de misión más te llega un sobre del baúl.'}</p>` : '<p class="muted small">Cambiaste la foto de esta misión: la experiencia se da una sola vez por misión.</p>'}
-      ${serie ? `<p><b>Serie completa:</b> ${esc(D.SERIES.find((x) => x.id === serie.serie).n)}. +${D.ACH.serie.c} monedas y medallita.</p>` : ''}
+      ${serie ? `<p><b>Serie completa:</b> ${esc(D.SERIES.find((x) => x.id === serie.serie).n)}. +${serie.c} monedas y medallita.</p>` : ''}
       <p class="muted small">${esc(avisoFoto())}</p>
       <button class="btn" data-close>Seguir</button></div>`, (bg) => { if (r) subirBarra(bg, S.xp, res.levelUp); });
     render();
@@ -950,9 +962,9 @@
         const mas = S.sobres();
         const botones = mas ? `<button class="btn ghost" data-close>Listo</button><button class="btn" id="otro" style="--c:var(--rose)">Abrir otro (${mas})</button>` : '<button class="btn" data-close>Listo</button>';
         if (it.repetido) {
-          SONIDO.monedas(D.COLECCION.sobres.repetido);
+          SONIDO.monedas(it.c);
           box.innerHTML = `<div class="eyebrow">Ya tenés todos los recuerdos</div><h2>Este sobre trae monedas</h2>
-            <span class="chip" style="--c:var(--butter)">+${D.COLECCION.sobres.repetido} <span class="coin"></span></span><div class="row" style="justify-content:center">${botones}</div>`;
+            <span class="chip" style="--c:var(--butter)">+${it.c} <span class="coin"></span></span><div class="row" style="justify-content:center">${botones}</div>`;
         } else {
           if (it.suerte) SONIDO.monedas(it.suerte);
           box.innerHTML = `<div class="eyebrow">${it.mala ? '¡Uy! De la mala suerte' : it.suerte != null ? '¡De la suerte!' : 'Del baúl de la colonia'}</div>
@@ -994,8 +1006,8 @@
     nuevos.forEach((p, i) => {
       const r = S.ganarAmigo(p.id);
       setTimeout(() => {
-        toast(`<span class="mini-amigo">${caraAmigo(p.id)}</span><span>¡Conseguiste la figurita de <b>${esc(p.n)}</b>!${r === 'todos' ? ` Completaste todas: +${D.COLECCION.amigos.premio} monedas.` : ''}</span>`, 4500);
-        if (r === 'todos') SONIDO.monedas(D.COLECCION.amigos.premio); else SONIDO.plop();
+        toast(`<span class="mini-amigo">${caraAmigo(p.id)}</span><span>¡Conseguiste la figurita de <b>${esc(p.n)}</b>!${r === 'todos' ? ` Completaste todas: +${S.gana(D.COLECCION.amigos.premio)} monedas.` : ''}</span>`, 4500);
+        if (r === 'todos') SONIDO.monedas(S.gana(D.COLECCION.amigos.premio)); else SONIDO.plop();
       }, i * 900);
     });
     if (nuevos.length && ['album', 'colonia'].includes(location.hash.slice(1)) && !document.querySelector('.sheet-bg')) setTimeout(render, 300);
@@ -1334,7 +1346,7 @@
     const st = SKY.state(), L = level(S.xp);
     return `<header class="top"><button class="yo" data-carta aria-label="Ver mi tarjeta"><img class="face" src="${face(S.me)}" alt="">
       <span class="who"><b>${esc(person(S.me).n)}</b><span class="on-sky-soft small">${esc(L.n)} · nivel ${L.i + 1}</span><span class="xp-mini" aria-hidden="true"><i style="width:${Math.round(L.pct * 100)}%"></i></span></span></button>
-      <button class="chip" data-monedas style="--c:var(--butter)" aria-label="${S.coins} monedas: cómo conseguir más">${S.coins} <span class="coin"></span></button></header>
+      <button class="chip" data-monedas style="--c:var(--butter)" aria-label="${S.coins} monedas${S.viento() > 1 ? ', con viento a favor (ganás el doble)' : ''}: cómo conseguir más">${S.coins} <span class="coin"></span>${S.viento() > 1 ? '<span class="x2" aria-hidden="true">×2</span>' : ''}</button></header>
       <div class="weather small">${esc(weatherLine(st))}</div>`;
   }
 
@@ -1561,6 +1573,29 @@
     mostrar(0);
   }
 
+  // ---------- desafíos del día ----------
+  // Tres por día (fácil, medio y difícil), los mismos para todos. Se cobran solos al cumplirlos.
+  function desafiosHTML() {
+    if (!S.me) return '';
+    const ds = S.desafios(), hechos = ds.filter((d) => d.ok).length;
+    const cuanto = (d) => (d.k === 'mar' ? `${Math.floor(d.v / 60)} de ${d.meta / 60} min` : `${d.v} de ${d.meta}`);
+    return `<div class="card desafios"><div class="spread"><div class="eyebrow">Desafíos de hoy</div><span class="chip" style="--c:${hechos === 3 ? 'var(--mint)' : 'var(--paper)'}">${hechos} de 3</span></div>
+      <p class="small muted" style="margin:-4px 0 0">${hechos === 3 ? '¡Hiciste los 3! Mañana hay otros.' : 'Los mismos para todos. Se cobran solos y se renuevan a la medianoche.'}</p>
+      ${ds.map((d) => `<div class="desafio${d.ok ? ' ok' : ''}"><span class="d-t">${d.ok ? '✓ ' : ''}${esc(d.t)}</span>
+        <span class="chip" style="--c:${d.ok ? 'var(--mint)' : 'var(--butter)'}">+${d.c} <span class="coin"></span> · +${d.xp} XP</span>
+        <span class="bar"><i style="width:${Math.round((100 * d.v) / d.meta)}%"></i></span><span class="small muted">${d.ok ? 'cobrado' : cuanto(d)}</span></div>`).join('')}</div>`;
+  }
+  S.alDesafio = (d) => {
+    SONIDO.monedas(d.c);
+    toast(`<span class="chip" style="--c:var(--butter)">+${d.c} <span class="coin"></span></span><span>✓ Desafío cumplido: ${esc(d.t)}</span>`, 4000);
+    setTimeout(() => toastXp('Desafío del día', d.xpRes), 700);
+    if (location.hash.slice(1) === 'hoy' && !document.body.classList.contains('mirando')) setTimeout(renderSiArriba, 900);
+  };
+  // Mirando el mar, cada 10 segundos suma para el desafío de quedarse mirando.
+  setInterval(() => { if (document.body.classList.contains('mirando') && !document.hidden) S.desafio('mar', 10); }, 10000);
+  // El precio del día: los martes, tachado y rebajado.
+  const precioHTML = (it) => { const p = S.precio(it); return p < it.p ? `<s class="tachado">${it.p}</s> ${p} <span class="coin"></span>` : `${it.p} <span class="coin"></span>`; };
+
   // ---------- salvavidas de racha ----------
   function salvavidasHTML() {
     const n = S.salvavidas();
@@ -1649,6 +1684,7 @@
         <p class="on-sky-soft como">Sacá la foto que pide cada misión: se vuelve figurita en tu álbum y te da monedas para tu altarcito${antesFoto ? `. Con ${D.FOTO.figus} figuritas aparecés en la foto del 8/12` : ''}.</p>
         ${enLineaHTML()}
         ${horaHTML()}
+        ${desafiosHTML()}
         ${wrappedHTML()}
         ${premiosHTML()}
         ${capsulaHTML()}
@@ -1802,22 +1838,24 @@
         const locked = it.lv > L + 1, blocked = blockedFor(it, S.me);
         return `<button class="item${locked ? ' locked' : ''}" data-i="${it.id}" ${locked ? 'aria-disabled="true"' : ''}>
           <span class="ic" style="--c:var(--paper)">${ARTE.item(it.id, it.col)}</span>
-          <span>${esc(it.n)}</span><span class="small">${locked ? 'nivel ' + it.lv : blocked ? 'ya tenés' : it.p + ' <span class="coin"></span>'}</span>${para && !locked ? `<span class="small xp-regalo">+${D.xpRegalo(it.p)} XP</span>` : ''}</button>`;
+          <span>${esc(it.n)}</span><span class="small">${locked ? 'nivel ' + it.lv : blocked ? 'ya tenés' : precioHTML(it)}</span>${para && !locked ? `<span class="small xp-regalo">+${S.gana(D.xpRegalo(S.precio(it)))} XP</span>` : ''}</button>`;
       };
       const grupo = (f) => D.SHOP.filter((x) => ARTE.has(x.id) && !x.retirado && !x.unico && f(x)).sort((a, b) => a.p - b.p).map(cell).join('');
       const bloque = (t, nota, f) => { const h = grupo(f); return h ? `<div class="card"><div class="eyebrow">${t}</div>${nota ? `<p class="small muted" style="margin:0">${nota}</p>` : ''}<div class="shop">${h}</div></div>` : ''; };
       const para = regalarA && person(regalarA);
+      const martes = S.martes() ? `<div class="card martes"><b>🏷️ Martes de liquidación</b><span class="small">Todo el kiosco y los lotes al ${Math.round(D.MARTES.rebaja * 100)}% menos, hasta la medianoche.</span></div>` : '';
       // Lotes de playa: el que sigue, de a uno. Agrandan tu altarcito hacia el costado.
       const lote = D.LOTES[S.lote()], loteBloq = lote && lote.lv > L + 1;
       const veces = (k) => String(k).replace('.', ',');
       const loteCard = !para && lote ? `<div class="card lote-card"><div class="eyebrow">Más playa para tu altarcito</div><div class="spread">
           <div><b>${esc(lote.n)}</b><p class="small muted" style="margin:2px 0 0">${esc(lote.d)} Queda ${veces(lote.ancho)} veces más ancho.</p></div>
-          <button class="btn" id="lote" style="--c:var(--celeste)"${loteBloq ? ' aria-disabled="true"' : ''}>${loteBloq ? 'nivel ' + lote.lv : lote.p + ' <span class="coin"></span>'}</button></div></div>` : '';
+          <button class="btn" id="lote" style="--c:var(--celeste)"${loteBloq ? ' aria-disabled="true"' : ''}>${loteBloq ? 'nivel ' + lote.lv : precioHTML(lote)}</button></div></div>` : '';
       const tengo = S.logroValor('compras'), hay = S.logroMeta('compras', 'todo');
       screen.innerHTML = `${top()}
         <div class="spread"><h1 class="on-sky" style="font-size:1.7rem">Kiosco</h1>${para ? '<button class="btn ghost" id="noRegalar">Volver a su altarcito</button>' : '<a class="btn ghost" href="#altar" style="text-decoration:none">Volver al altarcito</a>'}</div>
         ${para ? `<div class="card para-quien"><img class="face" src="${face(para.id)}" alt=""><div><b>Elegí algo para ${esc(para.n)}</b><p class="small muted" style="margin:0">Va directo a su altarcito, con tu nombre. Regalar suma experiencia: 1 XP cada 2 monedas.</p></div></div>`
           : `<p class="on-sky-soft" style="margin:0">Todo lo que comprás va a tu altarcito playero. Si lo regalás, además suma experiencia: 1 XP cada 2 monedas. <b>Compraste ${Math.min(tengo, hay)} de las ${hay} cosas del kiosco.</b></p>`}
+        ${martes}
         ${loteCard}
         ${bloque('De fondo', 'Va atrás de todo. Si tenés la carpa, la sombrilla ya no hace falta.', (x) => x.side === 'R' || x.z === 'fondo')}
         ${bloque('En el mar', 'Flotan o saltan en el agua, detrás de la arena.', (x) => x.z === 'mar')}
@@ -1825,28 +1863,28 @@
       screen.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => {
         const it = shopItem(b.dataset.i);
         if (it.lv > S.level() + 1) return toast(`<span>${esc(it.n)} se desbloquea en el nivel ${it.lv}.</span>`);
-        const can = S.coins >= it.p, mineBlocked = blockedFor(it, S.me);
+        const pr = S.precio(it), can = S.coins >= pr, mineBlocked = blockedFor(it, S.me);
         const others = D.PEOPLE.filter((p) => p.id !== S.me && !blockedFor(it, p.id));
         const paraBlocked = para && blockedFor(it, para.id);
         const acciones = para
           ? (paraBlocked ? `<p class="small muted" style="margin:0">${esc(para.n)} ya tiene ${it.id === 'carpa' ? 'la carpa' : 'su refugio'}.</p>`
-            : can ? `<button class="btn" id="aEsa" data-mudo style="--c:var(--rose)">Regalárselo a ${esc(para.n)}</button>` : `<p class="muted" style="margin:0">Te faltan ${it.p - S.coins} monedas.</p>`)
+            : can ? `<button class="btn" id="aEsa" data-mudo style="--c:var(--rose)">Regalárselo a ${esc(para.n)}</button>` : `<p class="muted" style="margin:0">Te faltan ${pr - S.coins} monedas.</p>`)
           : null;
         sheet(`<div style="display:grid;gap:12px;justify-items:center;text-align:center">
           <div class="art-big">${ARTE.item(it.id, it.col)}</div><h2>${esc(it.n)}</h2>
           ${it.sub ? `<p class="muted" style="margin:-6px 0 0">${esc(it.sub)}</p>` : ''}
           ${it.d ? `<p class="desc">${esc(it.d)}</p>` : ''}
-          <div class="row" style="justify-content:center"><span class="chip" style="--c:var(--butter)">${it.p} <span class="coin"></span></span><span class="chip" style="--c:var(--mint)">+${D.xpRegalo(it.p)} XP si lo regalás</span></div>
+          <div class="row" style="justify-content:center"><span class="chip" style="--c:var(--butter)">${precioHTML(it)}</span><span class="chip" style="--c:var(--mint)">+${S.gana(D.xpRegalo(pr))} XP si lo regalás</span></div>
           ${acciones !== null ? acciones : `${mineBlocked ? `<p class="small muted" style="margin:0">Ya tenés ${it.id === 'carpa' ? 'la carpa' : 'tu refugio'}. Se lo podés regalar a alguien.</p>` : ''}
           ${can ? `<div class="row" style="justify-content:center">${mineBlocked ? '' : '<button class="btn" id="forMe" data-mudo style="--c:var(--mint)">Para mí</button>'}<button class="btn" id="gift" style="--c:var(--rose)">Regalar</button></div>
             <div id="giftTo" hidden><p class="small muted" style="margin:0 0 8px">¿A quién?</p><div class="faces" style="grid-template-columns:repeat(4,1fr)">${others.map((p) => `<button class="pick" data-to="${p.id}" data-mudo><img class="face" src="${face(p.id)}" alt="" style="width:52px;height:52px"><span class="small">${esc(p.n)}</span></button>`).join('')}</div></div>`
-            : `<p class="muted" style="margin:0">Te faltan ${it.p - S.coins} monedas.</p>`}`}
+            : `<p class="muted" style="margin:0">Te faltan ${pr - S.coins} monedas.</p>`}`}
           <button class="btn ghost" data-close>${NAH}</button></div>`,
         (bg) => {
           const done = (to) => {
             const k = S.buy(it, to);
             if (!k) return;
-            SONIDO.monedas(it.p, -1);
+            SONIDO.monedas(pr, -1);
             bg.remove();
             if (to) {
               Promise.resolve(S.regaloEnCamino).then(() => setTimeout(revisarAmigos, 300));
@@ -1875,14 +1913,14 @@
           <div class="eyebrow">Más playa</div><h2>${esc(lote.n)}</h2><p class="desc">${esc(lote.d)}</p>
           <div class="lote-antes">${ancho(S.loteAncho())}<span aria-hidden="true">→</span>${ancho(lote.ancho)}</div>
           <p class="small muted" style="margin:0">Lo que ya acomodaste queda donde está. Las cosas que nunca moviste se reparten por la playa nueva. Alejate con dos dedos (o con −) para ver todo.</p>
-          ${S.coins >= lote.p ? `<button class="btn" id="siLote" data-mudo style="--c:var(--celeste)">Comprar por ${lote.p} <span class="coin"></span></button>` : `<p class="muted" style="margin:0">Te faltan ${lote.p - S.coins} monedas.</p>`}
+          ${S.coins >= S.precio(lote) ? `<button class="btn" id="siLote" data-mudo style="--c:var(--celeste)">Comprar por ${precioHTML(lote)}</button>` : `<p class="muted" style="margin:0">Te faltan ${S.precio(lote) - S.coins} monedas.</p>`}
           <button class="btn ghost" data-close>${NAH}</button></div>`,
         (bg) => {
           const si = bg.querySelector('#siLote');
           if (si) si.addEventListener('click', () => {
-            const it = S.comprarLote();
+            const pl = S.precio(lote), it = S.comprarLote();
             if (!it) return;
-            bg.remove(); SONIDO.monedas(it.p, -1);
+            bg.remove(); SONIDO.monedas(pl, -1);
             toast(`<span>¡Listo! Tu altarcito ahora es ${veces(it.ancho)} veces más ancho. Mové tus cosas a la playa nueva.</span>`, 4500);
             go('altar');
           });
@@ -2003,21 +2041,26 @@
   }
   function infoMonedas() {
     const fila = (t, c) => `<li><span>${esc(t)}</span><span class="chip" style="--c:var(--butter)">+${c} <span class="coin"></span></span></li>`;
+    const Su = D.SUELDO, Sm = D.SEMANA, Ds = D.DESAFIOS, vt = S.viento() > 1;
     sheet(`<div class="plata">
       <div class="eyebrow">Tus monedas</div>
       <div class="plata-total">${S.coins} <span class="coin"></span></div>
+      ${vt ? `<p class="viento-nota">🌬️ <b>Viento a favor:</b> vas en la mitad de abajo de la tabla, así que todo lo que ganás (monedas y experiencia) vale el doble hasta que la pases.</p>` : ''}
       <div><h2>Cómo se consiguen</h2><ul>
+        ${fila('Sueldo por entrar cada día (sube con la racha)', `${Su.base + Su.porDia} a ${Su.tope}`)}
+        ${fila('Desafíos del día, 3 por día', `${Ds.facil.c} a ${Ds.dificil.c}`)}
         ${fila('Cada misión nueva con foto', 10)}
-        ${fila('Entrar a la app cada día', D.ACH.entrada.c)}
+        ${fila(`Cada reacción que te ponen (hasta ${D.REAC_PAGA.tope} por día)`, D.REAC_PAGA.c)}
+        ${fila('El podio de la semana, el lunes', `${Sm.premios[2]} a ${Sm.premios[0]}`)}
+        ${fila('El que más mejoró en la semana', Sm.mejoro)}
         ${fila('Ser la primera persona de la mañana', D.ACH.matutino.c)}
-        ${fila('Volver al día siguiente', D.ACH.racha2.c)}
-        ${fila('Tres días seguidos o más, cada día', D.ACH.racha3.c)}
         ${fila('Entrar de madrugada', D.ACH.noctambulo.c)}
         ${fila('Completar una serie del álbum', D.ACH.serie.c)}
         ${fila('Hacer tu primer regalo', D.ACH.regalo.c)}
         <li><span>Vender algo de tu altarcito (lo regalado no)</span><span class="chip" style="--c:var(--butter)">80% <span class="coin"></span></span></li>
       </ul></div>
-      <div><h2>Para qué sirven</h2><p>Se gastan en el kiosco: cosas para tu altarcito playero o regalos para el altarcito de otra persona. Lo más caro también pide subir de nivel.</p></div>
+      <div><h2>Para qué sirven</h2><p>Se gastan en el kiosco: cosas para tu altarcito playero o regalos para el altarcito de otra persona. Lo más caro también pide subir de nivel. Los martes, el kiosco está al ${Math.round(D.MARTES.rebaja * 100)}% menos.</p></div>
+      ${vt ? '' : '<p class="small muted" style="margin:0">Los que van en la mitad de abajo de la tabla tienen viento a favor: ganan el doble de todo.</p>'}
       <div class="row" style="justify-content:center"><button class="btn" id="irKiosco" style="--c:var(--butter)">Ir al kiosco</button><button class="btn ghost" data-close>Cerrar</button></div></div>`,
     (bg) => bg.querySelector('#irKiosco').addEventListener('click', () => { bg.remove(); go('kiosco'); }));
   }
@@ -2053,12 +2096,17 @@
   // ---------- bienvenida diaria ----------
   function welcome() {
     const bonos = S.bonos(), cosas = bonos.filter((b) => b.item && shopItem(b.item));
-    const got = S.dailyCheck().map((k) => D.ACH[k]).concat(bonos.filter((b) => b.c));
+    const sem = S.cobrarSemana();
+    const got = S.dailyCheck().concat(bonos.filter((b) => b.c));
+    if (sem && sem.c) got.push({ t: sem.puesto >= 0 ? `Saliste ${sem.puesto + 1}º en el podio de la semana 🏆` : 'Fuiste quien más mejoró en la semana 📈', c: sem.c });
     got.forEach((a, i) => setTimeout(() => toast(`<span class="chip" style="--c:var(--butter)">+${a.c} <span class="coin"></span></span><span>${esc(a.t)}</span>`), i * 700));
     if (cosas.length) setTimeout(() => souvenir(cosas[0]), 900);
     if (got.length) { SONIDO.monedas(got.reduce((n, a) => n + a.c, 0)); setTimeout(render, got.length * 700); }
     setTimeout(cobrarPremios, 1500);
     if (S.salvavidasUsado) { const d = S.salvavidasUsado.split('-'); S.salvavidasUsado = null; setTimeout(() => toast(`<span>🛟 El ${+d[2]}/${+d[1]} no entraste: usaste un salvavidas y tu racha sigue.</span>`, 5000), 600); }
+    const hoy = SKY.arDate();
+    if (S.viento() > 1 && !S.visto('viento:' + hoy)) { S.marcar('viento:' + hoy); setTimeout(() => toast('<span style="font-size:1.5rem">🌬️</span><span><b>Viento a favor:</b> hoy todo lo que ganás vale el doble (vas en la mitad de abajo de la tabla).</span>', 5000), got.length * 700 + 1600); }
+    if (S.martes() && !S.visto('martes:' + hoy)) { S.marcar('martes:' + hoy); setTimeout(() => toast(`<span style="font-size:1.5rem">🏷️</span><span><b>Martes de liquidación:</b> el kiosco está al ${Math.round(D.MARTES.rebaja * 100)}% menos hasta la medianoche.</span>`, 5000), got.length * 700 + 2600); }
     const rh = S.rachaHoy; S.rachaHoy = null;
     if (rh) setTimeout(() => toastXp(rh.dias === D.RACHA.dorado ? `¡${rh.dias} días seguidos! Tu foto ya tiene borde dorado ✦` : `Racha de ${rh.dias} días seguidos${rh.dias > D.RACHA.dorado ? ' ✦' : ''}`, rh), got.length * 700 + 400);
   }
@@ -2328,10 +2376,10 @@
     const b = S.botellasParaMi().find((x) => x.id === el.dataset.bid);
     if (!b || !S.leerBotella(b.id)) return;
     el.classList.add('se-va');
-    SONIDO.monedas(D.BOTELLA_AMIGO);
+    SONIDO.monedas(S.gana(D.BOTELLA_AMIGO));
     const de = person(b.de);
     sheet(`<div class="hallazgo-hoja"><div class="eyebrow">Llegó una botella</div>
-      <span class="chip" style="--c:var(--butter)">+${D.BOTELLA_AMIGO} <span class="coin"></span></span>
+      <span class="chip" style="--c:var(--butter)">+${S.gana(D.BOTELLA_AMIGO)} <span class="coin"></span></span>
       <div class="papel"><p class="msj claro">${esc(b.t)}</p></div>
       ${de ? `<p class="regalado">Te la tiró <button class="amigo" data-de="${de.id}"><img class="face" src="${face(de.id)}" alt="">${esc(de.n)}</button> desde el mar</p>` : ''}
       <button class="btn" data-close>Guardarla</button></div>`,

@@ -392,6 +392,44 @@ window.DATA = (function () {
   // La botella entre amigos (desde "Mirar el mar"): una por día; a quien le llega, al abrirla, estas monedas.
   const BOTELLA_AMIGO = 10;
 
+  // ---------- economía (28/11) ----------
+  // Sueldo: entrar cada día paga base + porDia por cada día de racha, hasta tope (reemplaza a "entraste hoy" y a las monedas de racha).
+  const SUELDO = { base: 20, porDia: 5, tope: 45 };
+  // Reacciones que pagan: 1 moneda por cada reacción que te ponen (las ❌ no), hasta 20 por día.
+  const REAC_PAGA = { c: 1, tope: 20 };
+  // Viento a favor: la mitad de abajo de la tabla (por experiencia) gana el doble de monedas y de experiencia.
+  const VIENTO = { x: 2 };
+  // Puntos de participación (el podio de Colonia): cada foto 3, cada regalo 2, cada reacción y cada día que entraste 1.
+  const PUNTOS = { fotos: 3, regalos: 2, reacciones: 1, dias: 1 };
+  // La semana: el podio cuenta de lunes a domingo; el lunes cobran los 3 primeros de la semana que pasó y el que más mejoró.
+  const SEMANA = { desde: '2026-11-23', premios: [100, 60, 40], mejoro: 50 };
+  // Martes de liquidación: el kiosco (y los lotes) al 30% menos. Lo que se compra rebajado se vende al 80% de lo que se pagó.
+  const MARTES = { dia: 2, rebaja: 0.3 };
+  // Desafíos del día: uno fácil, uno medio y uno difícil, los mismos para todos (salen de la fecha) y nunca dos de lo mismo.
+  // k: qué se cuenta (notas que tocás mirando el mar, segundos mirando el mar, fotos a las que reaccionaste hoy, altarcitos
+  // distintos que visitaste hoy, fotos de misiones nuevas).
+  const DESAFIOS = {
+    facil: { c: 15, xp: 5, lista: [
+      { id: 'notas40', k: 'notas', meta: 40, t: 'Tocá 40 notas mirando el mar' },
+      { id: 'reac5', k: 'reac', meta: 5, t: 'Reaccioná a 5 fotos' },
+      { id: 'visitas2', k: 'visitas', meta: 2, t: 'Visitá 2 altarcitos' },
+      { id: 'mar2', k: 'mar', meta: 120, t: 'Quedate 2 minutos mirando el mar' },
+    ] },
+    medio: { c: 20, xp: 10, lista: [
+      { id: 'notas150', k: 'notas', meta: 150, t: 'Tocá 150 notas mirando el mar' },
+      { id: 'reac10', k: 'reac', meta: 10, t: 'Reaccioná a 10 fotos' },
+      { id: 'visitas4', k: 'visitas', meta: 4, t: 'Visitá 4 altarcitos' },
+      { id: 'mar5', k: 'mar', meta: 300, t: 'Quedate 5 minutos mirando el mar' },
+    ] },
+    dificil: { c: 30, xp: 15, lista: [
+      { id: 'foto', k: 'fotos', meta: 1, t: 'Subí la foto de una misión nueva' },
+      { id: 'notas400', k: 'notas', meta: 400, t: 'Tocá 400 notas mirando el mar' },
+      { id: 'reac15', k: 'reac', meta: 15, t: 'Reaccioná a 15 fotos' },
+      { id: 'visitas6', k: 'visitas', meta: 6, t: 'Visitá 6 altarcitos' },
+      { id: 'mar10', k: 'mar', meta: 600, t: 'Quedate 10 minutos mirando el mar' },
+    ] },
+  };
+
   // Lotes de playa: agrandan el altarcito hacia los costados (ancho = cuántas pantallas entra). Se compran una vez, en orden.
   const LOTES = [
     { id: 'lote1', n: 'Lote de al lado', ancho: 1.5, p: 300, lv: 6, d: 'Medio altarcito más de arena. Los vecinos todavía no se enteraron.' },
@@ -556,5 +594,5 @@ window.DATA = (function () {
   // Fotos subidas durante la beta (persona, misión, fecha). Las de misiones secretas no van acá.
   const VESTIGIOS = [['rochi', 'dia-2026-11-17', '17/11'], ['nico', 'dia-2026-11-17', '17/11'], ['nico', 'flor', '18/11'],
     ['jero', 'dia-2026-11-18', '18/11'], ['rochi', 'selfie-nueva', '18/11'], ['viqui', 'dia-2026-11-18', '18/11']];
-  return { precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
+  return { SUELDO, REAC_PAGA, VIENTO, PUNTOS, SEMANA, MARTES, DESAFIOS, precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
 })();
