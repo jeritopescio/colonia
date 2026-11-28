@@ -2610,7 +2610,10 @@
     if (!escena.has(yo)) nuevas.push(nuevaPersonita(yo, quienMira(), 50, 76, true, false));
     escena.forEach((p, id) => {
       if (id === yo || otros.includes(id) || Date.now() - p.visto < 10000) return;
-      clearTimeout(p.t); p.el.classList.add('se-va'); setTimeout(() => p.el.remove(), 900);
+      // si estaba en el agua, se va con la moto, el kayak o la tabla (si no, quedaba flotando vacía)
+      const w = p.w;
+      clearTimeout(p.t); p.el.classList.add('se-va'); if (w) w.classList.add('se-va');
+      setTimeout(() => { p.el.remove(); if (w) w.remove(); }, 900);
       escena.delete(id);
     });
     otros.forEach((id) => { if (!escena.has(id)) nuevas.push(nuevaPersonita(id, id, 50, 76, !S.live, !S.live)); });
@@ -2950,6 +2953,9 @@
       if (p.agua) salirDelAgua(p);
       if (tipo) entrarAlAgua(p, tipo);
     });
+    // Por las dudas: una moto, kayak o tabla en el agua que ya no es de nadie que esté mirando el mar se saca.
+    const usadas = new Set([...escena.values()].map((p) => p.w).filter(Boolean));
+    document.querySelectorAll('#sky .agua:not(.se-va)').forEach((w) => { if (!usadas.has(w)) w.remove(); });
     revisarVaradas();
     revisarMascotas();
     revisarRonda();
