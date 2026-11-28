@@ -584,7 +584,8 @@ window.STORE = (function () {
         if (pid === s.me && en(window.SKY.arDate())) fotos += Object.entries(s.photos).filter(([m, u]) => String(u).startsWith('data:') && !figs.some((x) => x.mision === m)).length;
         regalos = live ? s.cache.regalos.filter((g) => g.de === pid && en(arDia(g.creado))).length : 0;
         const rt = reacTDe(pid);
-        reacciones = Object.keys(reacDe(pid)).filter((f) => rt[f] && en(arDia(rt[f]))).length;
+        // Las reacciones de antes del 27/11 no tienen fecha: cuentan para la semana en que se subió la foto (no pueden ser de antes).
+        reacciones = Object.keys(reacDe(pid)).filter((f) => en(rt[f] ? arDia(rt[f]) : arDia(creadaDe(...f.split('/'))))).length;
         const days = pid === s.me ? s.days : (((s.cache.players[pid] || {}).datos || {}).days || []);
         dias = days.filter(en).length;
       }

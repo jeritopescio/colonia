@@ -641,11 +641,11 @@
     const rp = pasada && S.resultadoSemana(pasada);
     const pasadaTxt = rp && rp.podio.length ? `<p class="small semana-pasada" style="margin:0">La semana pasada: ${rp.podio.map((id, i) => `${['🥇', '🥈', '🥉'][i]} ${esc(person(id).n)}`).join(' · ')}${rp.mejoro ? ` · 📈 ${esc(person(rp.mejoro).n)}` : ''}</p>` : '';
     return `<div class="card balance">
-      <div class="spread"><div class="eyebrow">Tu balance</div><span class="chip" style="--c:var(--butter)">${yo.sem} pts esta semana · ${filas.indexOf(yo) + 1}º</span></div>
-      <p style="margin:0">Subiste ${plural(st.fotos, 'foto', 'fotos')}, mandaste ${plural(st.reacciones, 'reacción', 'reacciones')}, hiciste ${plural(st.regalos, 'regalo', 'regalos')} y entraste ${plural(st.dias, 'día', 'días')}. En total llevás ${yo.pts} pts: ${yo.puestoTotal}º de ${filas.length} en la tabla de siempre.</p>
-      <div class="eyebrow">El podio de la semana</div>
+      <div class="spread"><div class="eyebrow">Tu balance</div><span class="chip" style="--c:var(--butter)">${yo.pts} pts en total · ${yo.puestoTotal}º de ${filas.length}</span></div>
+      <p style="margin:0">Subiste ${plural(st.fotos, 'foto', 'fotos')}, mandaste ${plural(st.reacciones, 'reacción', 'reacciones')}, hiciste ${plural(st.regalos, 'regalo', 'regalos')} y entraste ${plural(st.dias, 'día', 'días')}.</p>
+      <div class="spread"><div class="eyebrow">El podio de la semana</div><span class="chip" style="--c:var(--mint)">Vos: ${yo.sem} pts · ${filas.indexOf(yo) + 1}º</span></div>
       <div class="podio">${[podio[1], podio[0], podio[2]].join('')}</div>
-      <p class="small" style="margin:0;text-align:center">Se cierra el domingo a la noche. El lunes cobran los 3 primeros y ${Sm.mejoro} <span class="coin"></span> el que más mejoró.</p>
+      <p class="small" style="margin:0;text-align:center">Cuenta solo lo de esta semana (desde el lunes) y se cierra el domingo a la noche. El lunes cobran los 3 primeros y ${Sm.mejoro} <span class="coin"></span> el que más mejoró.</p>
       ${pasadaTxt}
       <details class="menciones"${verMenciones ? ' open' : ''}><summary>Menciones de honor para el resto (${filas.length - 3})</summary><ul class="ranking">${resto}</ul></details>
       <p class="small muted" style="margin:0">Cada foto suma 3 puntos, cada regalo 2, y cada reacción y cada día que entrás, 1. Se actualiza en vivo. El 8/12, cuando termine el viaje, sale el wrapped de la colonia.</p></div>`;
