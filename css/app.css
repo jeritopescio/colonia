@@ -379,7 +379,7 @@ body.fantasma.relampaguea #sky .personita svg { filter: brightness(1.05) saturat
 @keyframes remar { 50% { transform: translateX(-50%) rotate(24deg) translateY(1px); } }
 [data-sky-dark="1"] #sky .agua .remo { filter: brightness(.6); }
 /* Las mascotas en la arena: respiran, y cada tanto tiran un 🦴, una 🐾 o un 🐟. */
-#sky .mascota-mar { position: absolute; transform: translate(-50%, -100%); pointer-events: none; }
+#sky .mascota-mar { position: absolute; transform: translate(-50%, -100%); pointer-events: none; transition: left .8s ease, top .8s ease; }
 #sky .mascota-mar .cuerpo { display: block; }
 #sky .mascota-mar.izq .cuerpo { transform: scaleX(-1); }
 #sky .mascota-mar .art { display: block; width: 100%; height: auto; aspect-ratio: var(--ar); transform-origin: 50% 100%; animation: respira-m 3.4s ease-in-out infinite; }
@@ -529,6 +529,7 @@ body.fantasma #sky .antorcha-mar .art, body.fantasma #sky .heladerita-mar .art {
 #sky .personita .guitarra-mano { position: absolute; left: 50%; bottom: 16%; width: 150%; transform: translateX(-25%) rotate(-38deg); pointer-events: none; z-index: 2; }
 #sky .personita .guitarra-mano .art { display: block; width: 100%; height: auto; aspect-ratio: var(--ar); }
 #sky .pelota-mar { position: absolute; left: 0; top: 0; z-index: 400; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; pointer-events: none; }
+#sky .pelota-mar.cayo { transition: transform .9s linear; }
 #sky .pelota-mar .bola { display: block; width: 100%; height: 100%; }
 #sky .pelota-mar.vuela .bola { animation: gira-pelota .6s linear infinite; }
 @keyframes gira-pelota { to { transform: rotate(360deg); } }
@@ -679,7 +680,11 @@ body.fantasma #sky .varada { filter: brightness(.42); }
 .cartelito b { position: absolute; left: 7%; right: 7%; top: 13%; height: 34%; display: grid; place-items: center; font-family: "Patrick Hand", sans-serif; font-weight: 400; color: var(--ink); line-height: 1; white-space: nowrap; overflow: hidden; }
 .altar.pintado .mundo { background: none; }
 /* El dibujo de fondo va arriba con su alto de siempre; con lotes, abajo sigue la arena (el color del borde del dibujo, con puntitos). */
-.altar.pintado .mundo::before { top: 0; background: var(--fondo, url(../img/altar/fondo.webp?v=2)) top center / 100% auto no-repeat, radial-gradient(rgba(67, 54, 90, .1) 1px, transparent 1.6px) 0 0 / 13px 13px, #f5dfc2; }
+.altar.pintado .mundo::before { top: 0; background: var(--fondo, url(../img/altar/fondo.webp?v=2)) top center / 100% auto no-repeat, #f5dfc2; }
+/* Con lotes, abajo del dibujo la arena sigue (arena-*.webp: el final del dibujo espejado). El dibujo mide 99,31% del alto de
+   una pantalla del altarcito (4:5 contra 928:1152); se arranca un pelito antes para que no quede una raya. */
+.altar.pintado .arena-lote { position: absolute; left: 0; right: 0; top: calc(99.31% / var(--v, 1) - 2px); bottom: 0; background: var(--arena) top center / 100% auto repeat-y; pointer-events: none; }
+[data-sky-dark="1"] .altar.pintado .arena-lote { background: linear-gradient(#8089c4, #8089c4), var(--arena) top center / 100% auto repeat-y; background-blend-mode: multiply; }
 .altar.pintado .mundo::after { display: none; }
 [data-sky-dark="1"] .altar.pintado .mundo::before { background: linear-gradient(#8089c4, #8089c4), var(--fondo, url(../img/altar/fondo.webp?v=2)) top center / 100% auto no-repeat, #f5dfc2; background-blend-mode: multiply; }
 /* Con lotes la playa es más ancha que el cuadro: alejada, arriba sigue el cielo y abajo la arena (los colores del borde del dibujo). */

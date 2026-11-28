@@ -397,6 +397,8 @@ window.DATA = (function () {
   const SUELDO = { base: 20, porDia: 5, tope: 45 };
   // Reacciones que pagan: 1 moneda por cada reacción que te ponen (las ❌ no), hasta 20 por día.
   const REAC_PAGA = { c: 1, tope: 20 };
+  // Cuántas veces se puede cambiar la foto de una misión (al cambiarla, las reacciones se vuelven a poner).
+  const CAMBIOS_FOTO = 3;
   // Viento a favor: la mitad de abajo de la tabla (por experiencia) gana el doble de monedas y de experiencia.
   const VIENTO = { x: 2 };
   // Puntos de participación (el podio de Colonia): cada foto 3, cada regalo 2, cada reacción y cada día que entraste 1.
@@ -594,5 +596,5 @@ window.DATA = (function () {
   // Fotos subidas durante la beta (persona, misión, fecha). Las de misiones secretas no van acá.
   const VESTIGIOS = [['rochi', 'dia-2026-11-17', '17/11'], ['nico', 'dia-2026-11-17', '17/11'], ['nico', 'flor', '18/11'],
     ['jero', 'dia-2026-11-18', '18/11'], ['rochi', 'selfie-nueva', '18/11'], ['viqui', 'dia-2026-11-18', '18/11']];
-  return { SUELDO, REAC_PAGA, VIENTO, PUNTOS, SEMANA, MARTES, DESAFIOS, precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
+  return { CAMBIOS_FOTO, SUELDO, REAC_PAGA, VIENTO, PUNTOS, SEMANA, MARTES, DESAFIOS, precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
 })();

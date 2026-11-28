@@ -548,6 +548,11 @@ window.STORE = (function () {
       const pago = s.ach['pago:' + k], c = D.precioVenta(it);
       return pago != null ? Math.min(c, Math.round(pago * 0.8)) : c;
     },
+    // Cada foto de misión se puede cambiar hasta D.CAMBIOS_FOTO veces (si la desaprobaron, siempre se puede).
+    cambiosQuedan(mid) {
+      const q = Math.max(0, D.CAMBIOS_FOTO - (s.ach['cambios:' + mid] || 0));
+      return q || (s.me && api.desaprobada(s.me, mid) ? 1 : 0);
+    },
     precio(it) { return esMartes() ? Math.round(it.p * (1 - D.MARTES.rebaja)) : it.p; },
     martes() { return esMartes(); },
     viento() { return viento(); },
@@ -938,7 +943,7 @@ window.STORE = (function () {
       const first = !s.photos[mid];
       s.photos[mid] = dataUrl;
       const out = [];
-      if (!first) api.contar('fotos.cambiadas');
+      if (!first) { api.contar('fotos.cambiadas'); s.ach['cambios:' + mid] = (s.ach['cambios:' + mid] || 0) + 1; }
       if (first) {
         const vt = viento(), c = gana(10, vt);
         xp = gana(xp, vt);

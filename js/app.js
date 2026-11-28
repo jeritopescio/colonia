@@ -245,7 +245,9 @@
     const cw = ARTE.cartelIA ? 23 : (Math.max(60, Math.min(110, 14 + name.length * 7.2)) + 4) / 4;
     // Dirección completa: un url() relativo dentro de una variable se resolvería desde css/, no desde la página.
     const fondo = K > 1 && FONDO_LOTE[K] ? `;--fondo:url(${new URL(`img/altar/${FONDO_LOTE[K]}.webp?v=1`, location.href).href})` : '';
-    return `<div class="altar${editable ? ' edit' : ''}${ARTE.pintado ? ' pintado' : ''}${K > 1 ? ' ancho' : ''}" data-pid="${pid}" data-k="${K}"><div class="mundo" style="width:${K * 100}%;height:${K * 100}%;bottom:auto;--v:${K}${fondo}">
+    // Abajo del dibujo, la arena sigue: una tira del final del dibujo, espejada, que se repite hacia abajo.
+    const arena = K > 1 && FONDO_LOTE[K] && ARTE.pintado ? `<i class="arena-lote" style="--arena:url(${new URL(`img/altar/${FONDO_LOTE[K].replace('fondo', 'arena')}.webp?v=1`, location.href).href})"></i>` : '';
+    return `<div class="altar${editable ? ' edit' : ''}${ARTE.pintado ? ' pintado' : ''}${K > 1 ? ' ancho' : ''}" data-pid="${pid}" data-k="${K}"><div class="mundo" style="width:${K * 100}%;height:${K * 100}%;bottom:auto;--v:${K}${fondo}">${arena}
       ${ARTE.pintado ? '' : `<i class="nube" style="left:10%;top:${(7 / K).toFixed(2)}%;width:22%"></i><i class="nube" style="left:64%;top:${(14 / K).toFixed(2)}%;width:15%"></i>`}
       ${ref}
       ${a.items.some((it) => it.id === 'avioneta') ? `<div class="avioneta-altar" aria-hidden="true" style="top:${(9 / K).toFixed(2)}%"><span class="cartel-avioneta">${esc(cartelAvioneta(pid))}</span><i class="soga"></i><span class="cuerpo">${ARTE.item('avioneta', colorOf(a.items.find((it) => it.id === 'avioneta'), a.place[a.items.find((it) => it.id === 'avioneta').k]))}</span></div>` : ''}
@@ -781,7 +783,10 @@
 
   // ---------- fotos ----------
   let pending = null;
-  function askPhoto(m) { pending = m; elegirFoto($('#file'), 'environment'); }
+  function askPhoto(m) {
+    if (S.photo(m.id) && !S.cambiosQuedan(m.id)) { toast(`<span>Cada foto se puede cambiar hasta ${D.CAMBIOS_FOTO} veces. Esta ya no.</span>`); return; }
+    pending = m; elegirFoto($('#file'), 'environment');
+  }
   // En Android, Chrome abre el selector de fotos del sistema (sin cámara) cuando se piden solo imágenes. Por eso ahí se pregunta
   // antes: "Sacar una foto" abre la cámara directo (capture) y "Elegir de la galería", el selector. En iPhone el menú ya trae la cámara.
   const ANDROID = /Android/i.test(navigator.userAgent);
@@ -1619,7 +1624,7 @@
       sheet(`<div style="display:grid;gap:12px;justify-items:center;text-align:center">
         <div class="polaroid foto-grande-w"><img src="${ph}" alt="">${marcaDesap(S.me, m.id)}</div><h2>${esc(m.t)}</h2>
         ${m.id.startsWith('sec-') ? '' : `<div class="foto-reacs" style="width:100%">${reacsHTML(S.me + '/' + m.id)}</div>`}
-        <div class="row" style="justify-content:center"><button class="btn ghost" data-redo>Cambiar foto</button><button class="btn" data-close>Listo</button></div></div>`,
+        <div class="row" style="justify-content:center">${(() => { const q = S.cambiosQuedan(m.id); return q ? `<button class="btn ghost" data-redo>Cambiar foto${q < D.CAMBIOS_FOTO ? ` (${q === 1 ? 'queda 1 cambio' : `quedan ${q} cambios`})` : ''}</button>` : `<button class="btn ghost" data-redo aria-disabled="true">Ya no se puede cambiar</button>`; })()}<button class="btn" data-close>Listo</button></div></div>`,
       (bg) => bg.querySelector('[data-redo]').addEventListener('click', () => { bg.remove(); askPhoto(m); }));
     }));
   }
@@ -2531,7 +2536,8 @@
   function casas() {
     const ids = [...escena.keys()].sort(), n = ids.length, cosa = cosasMar();
     const cx = cosa === 'sombra' ? 41 : 50, ancho = cosa === 'sombra' ? 64 : 80, hueco = cosa === 'fogon' ? 4 : 0;
-    const s = n > 1 ? Math.min(6.5, ancho / (n - 1)) : 0;
+    // cada uno arma su lugar, como en un camping: separados (hasta 13% entre vecinos), en dos filas
+    const s = n > 1 ? Math.min(13, ancho / (n - 1)) : 0;
     return Object.fromEntries(ids.map((id, i) => {
       const h = hash(id), jx = (h % 97) / 96 - 0.5, jy = ((h >>> 8) % 89) / 88 - 0.5;
       const off = (i - (n - 1) / 2) * s, atras = Math.round(i - (n - 1) / 2) % 2 === 0;
@@ -2629,7 +2635,7 @@
     seVaFantasma(true);
     terminaSolo();
     clearTimeout(mimosT); mimosT = null;
-    if (pelota) { cancelAnimationFrame(pelota.raf); pelota = null; }
+    pelotas.forEach((b) => cancelAnimationFrame(b.raf)); pelotas.clear();
     if (rally) { cancelAnimationFrame(rally.raf); rally = null; }
     bananeros.clear(); bananaLider = null;
     INICIO.guitarra(false); INICIO.fiesta(false); document.body.classList.remove('fiesta');
@@ -2789,7 +2795,7 @@
     if (m.t === 'pala') { paladasVivas[m.de] = Math.max(paladasVivas[m.de] || 0, m.n); revisarCastillo(document.getElementById('sky'), duenioDe('balde'), 165 * PX_CM); return; }
     if (m.t === 'paleta') { golpePaleta(m.n, m.de, m.a, m.t0, m.dur); return; }
     if (m.t === 'banana') { bananaDeOtro(m.de, m.si); return; }
-    if (m.t === 'pelota') { pase(m.n, m.a, m.t0); return; }
+    if (m.t === 'pelota') { toqueDeOtro(m.de, m.n); return; }
     if (m.t === 'pelea') { adoptarPelea(m.pi, m.vm, m.nv, m.pe, m.ga); return; }
     if (m.t === 'golpes') { golpesDe(m.de, m.pi, m.vm, m.n); return; }
     if (m.t === 'hundido') { if (fantasma && fantasma.inicio && Math.abs(m.pi - fantasma.inicio) <= 30000) hundir(); return; }
@@ -2957,9 +2963,9 @@
     const usadas = new Set([...escena.values()].map((p) => p.w).filter(Boolean));
     document.querySelectorAll('#sky .agua:not(.se-va)').forEach((w) => { if (!usadas.has(w)) w.remove(); });
     revisarVaradas();
-    revisarMascotas();
     revisarRonda();
     revisarLujos();
+    revisarMascotas();
   }
   // Lo que no está en el agua queda varado en la orilla (de noche, con tormenta, con el barco fantasma o mientras surfea con
   // la otra cosa): la moto, el kayak o la tabla de quien la tiene. Una por persona, en los costados, para no tapar a nadie.
@@ -2985,9 +2991,10 @@
     });
   }
   // ---------- las mascotas ----------
-  // Las mascotas de quienes están mirando el mar, una de cada una aunque la tengan varios (va con el primero, por orden):
-  // sentadas en la arena al lado del lugar de su dueño, un poco adelante. Cada tanto alguna tira un 🦴, una 🐾, un 🐟…
-  // y si la tocás, también. Con el barco fantasma se asustan.
+  // Las mascotas de quienes están mirando el mar, una de cada una aunque la tengan varios (va con el primero, por orden).
+  // Cada uno arma su lugar en la playa, como en un camping: sus mascotas se sientan en el lugar libre de arena más cerca de
+  // su dueño, sin pisarse entre ellas ni con las personitas ni con las cosas (lujos, juegos, motos varadas, el fogón, la lona).
+  // Cada tanto alguna tira un 🦴, una 🐾, un 🐟… y si la tocás, también. Con el barco fantasma se asustan.
   let mimosT = null;
   function revisarMascotas() {
     const sky = document.getElementById('sky');
@@ -2995,13 +3002,16 @@
     const cs = casas(), duenio = new Map();
     if (conPersona()) [...escena.keys()].sort().forEach((pid) => Object.keys(D.MASCOTAS).forEach((id) => { if (!duenio.has(id) && tieneCosa(pid, id)) duenio.set(id, pid); }));
     sky.querySelectorAll('.mascota-mar').forEach((el) => { if (!duenio.has(el.dataset.m)) el.remove(); });
-    const cuantas = {};
+    const libre = lugarLibre(sky, cs), cuantas = {};
     duenio.forEach((pid, id) => {
       const c = cs[pid];
       if (!c) return;
+      // a dónde le gustaría ir: un poco adelante de su dueño, una a cada lado, cada una a otra profundidad
       const j = (cuantas[pid] = (cuantas[pid] || 0) + 1) - 1, lado = (hash(pid) % 2 ? 1 : -1) * (j % 2 ? -1 : 1);
-      const x = clamp(c.x + lado * (3.6 + Math.floor(j / 2) * 3.2), 4, 96), y = c.y + 1.6 + (j % 2) * 0.5;
-      const [aw, ah] = (window.ARTE_IMG || {})[id] || [300, 300], t = 165 * PX_CM * escalaY(y) * 0.66;
+      const quiere = { x: c.x + lado * (4.5 + Math.floor(j / 2) * 3), y: c.y + 2.4 + (j % 2) * 2 + Math.floor(j / 2) * 1.5 + ((hash(id) % 7) - 3) * 0.3 };
+      const [aw, ah] = (window.ARTE_IMG || {})[id] || [300, 300];
+      const { x, y } = libre(quiere, (y) => 165 * PX_CM * escalaY(y) * 0.66 * Math.sqrt(aw / ah), ah / aw);
+      const t = 165 * PX_CM * escalaY(y) * 0.66;
       let el = sky.querySelector(`.mascota-mar[data-m="${id}"]`);
       if (!el) {
         el = document.createElement('div');
@@ -3014,6 +3024,35 @@
       if (el.style.cssText !== css) el.style.cssText = css;
     });
     if (duenio.size && !mimosT) mimosT = setTimeout(mimos, 2500 + Math.random() * 2500);
+  }
+  // Busca, para cada mascota, el lugar de arena libre más cerca de donde quiere ir (al lado de su dueño). Lo ocupado son cajas en px: las cosas que ya
+  // están en la arena (como se ven), las personitas en su lugar, los asientos de la ronda o la lona, y las mascotas que ya
+  // se ubicaron. Sale lo mismo en todos los celus (mismo orden, mismas cosas).
+  function lugarLibre(sky, cs) {
+    const s = sky.getBoundingClientRect(), W = s.width, H = s.height, cajas = [];
+    sky.querySelectorAll('.lujo-mar, .varada, .heladerita-mar, .antorcha-mar, .cosa-mar').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width && r.bottom - s.top > H * 0.66) cajas.push([r.left - s.left - 4, r.top - s.top, r.right - s.left + 4, r.bottom - s.top + 6]);
+    });
+    const persona = (x, y) => { const h = 165 * PX_CM * escalaY(y), w = h * 0.42, px = (x / 100) * W, py = (y / 100) * H; return [px - w / 2, py - h * 0.9, px + w / 2, py + 4]; };
+    Object.values(cs).forEach((c) => cajas.push(persona(c.x, c.y)));
+    const cosa = cosasMar();
+    if (cosa) (cosa === 'fogon' ? lugaresRonda(escena.size) : lugaresLona(escena.size)).forEach((l) => cajas.push(persona(l.x, l.y)));
+    const choca = (a) => cajas.some((b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
+    return (c, ancho, alto) => {
+      let mejor = null;
+      for (let y = 70.5; y <= 87.5; y += 1.5) {
+        for (let x = 5; x <= 95; x += 2) {
+          const w = ancho(y), h = w * alto, px = (x / 100) * W, py = (y / 100) * H, caja = [px - w / 2 - 3, py - h, px + w / 2 + 3, py + 3];
+          if (choca(caja)) continue;
+          const costo = Math.hypot(px - (c.x / 100) * W, (py - (c.y / 100) * H) * 1.4);
+          if (!mejor || costo < mejor.costo) mejor = { x, y, costo, caja };
+        }
+      }
+      if (!mejor) return { x: c.x, y: c.y + 1.6 };
+      cajas.push(mejor.caja);
+      return { x: mejor.x, y: mejor.y };
+    };
   }
   function mimos() {
     mimosT = null;
@@ -3097,7 +3136,7 @@
   // Cosas del kiosco que cobran vida si su dueño está mirando el mar (una de cada una, aunque la tengan varios):
   // las antorchas a los costados (de noche iluminan la arena), la heladerita (tocarla es brindar: si brindan 3 o más casi a la
   // vez, chin chin y 5 monedas, una vez por día), la guitarra (de noche, con el fogón, su dueño toca: la música suma arpegios
-  // y los toques suenan a guitarra) y la pelota de vóley o de fútbol, para pasársela entre todos sin que caiga.
+  // y los toques suenan a guitarra) y las pelotas de vóley o de fútbol (cada uno la suya, para hacer jueguito).
   const duenioDe = (id) => [...escena.keys()].sort().find((pid) => tieneCosa(pid, id));
   function revisarRonda() {
     const sky = document.getElementById('sky');
@@ -3143,9 +3182,8 @@
     return true;
   }
   function brindar(pid, propio) {
-    const ahora = Date.now(), p = escena.get(pid);
+    const ahora = Date.now();
     brindis = brindis.filter((b) => ahora - b.t < 3000 && b.pid !== pid).concat({ pid, t: ahora });
-    if (p) tirarSusto(p, '🥂');
     if (propio) { S.enviarMar({ t: 'brindis' }); SONIDO.plop(); }
     if (brindis.length >= 3 && brindis.some((b) => b.pid === yoEnElMar()) && ahora - ultimoChin > 5000) chinChin();
   }
@@ -3153,82 +3191,91 @@
     ultimoChin = Date.now(); brindis = [];
     const el = document.querySelector('#sky .heladerita-mar'), r = el && el.getBoundingClientRect();
     if (r) chispas(r.left + r.width / 2, r.top, 26, ['#ffe39a', '#f7b3c6', '#b6e5cd', '#a9d6f0', '#cfc0f0', '#ffffff']);
-    escena.forEach((p) => setTimeout(() => tirarSusto(p, ['🥂', '🍻', '🥳'][hash(p.pid) % 3]), Math.random() * 500));
     INICIO.aviso();
     const c = S.brindar();
-    toast(`<span style="font-size:1.6rem">🥂</span><span>¡Chin chin!${c ? ` <b>+${c}</b> monedas.` : ''}</span>`, 3500);
+    toast(`<span class="mini">${ARTE.item('heladerita')}</span><span>¡Salud! Brindaron tres o más.${c ? ` <b>+${c}</b> monedas.` : ''}</span>`, 3500);
   }
 
-  // La pelota: se la pasan sin que caiga. Tocarla la manda hacia otra personita; si llega sin que nadie la toque, cae y se
-  // empieza de nuevo. Cuenta los pases seguidos; el récord es de toda la colonia.
-  let pelota = null; // { el, id, n, de, a, t0, cae, x, y, yoToque }
-  const VUELO = 1700;
+  // Las pelotas: cada uno juega con la suya (la de vóley o la de fútbol; con las dos, la de vóley), al lado de su personita.
+  // Tocarla la tira para arriba y hay que volver a tocarla cuando baja, antes de que toque la arena: cada toque suma uno al
+  // jueguito. Solo la toca su dueño; los demás ven los toques. Si aparece el Holandés, quedan en la arena y no se tocan.
+  // El récord es de toda la colonia (cuentas pases.max).
+  const pelotas = new Map(); // pid → { el, id, pid, n, t0, cae, x, y, raf, desde, yoToque }
+  const VUELO = 1500;
   function revisarPelota(hay) {
     const sky = document.getElementById('sky');
-    const id = hay ? (duenioDe('voley') ? 'voley' : duenioDe('futbol') ? 'futbol' : null) : null;
-    if (!id || escena.size < 1) { if (pelota) { pelota.el.remove(); pelota = null; } return; }
-    if (pelota && pelota.id === id) return;
-    if (pelota) pelota.el.remove();
-    const el = document.createElement('div');
-    el.className = 'pelota-mar';
-    el.innerHTML = `<span class="bola">${ARTE.item(id)}</span><b class="cuenta"></b>`;
-    sky.appendChild(el);
-    pelota = { el, id, n: 0, de: duenioDe(id), a: duenioDe(id), t0: 0, cae: true, yoToque: false };
-    quietaEn(pelota.a);
+    if (!sky) return;
+    const quieren = new Map();
+    if (hay) escena.forEach((p, pid) => { const id = tieneCosa(pid, 'voley') ? 'voley' : tieneCosa(pid, 'futbol') ? 'futbol' : null; if (id && !p.agua) quieren.set(pid, id); });
+    pelotas.forEach((b, pid) => { if (quieren.get(pid) !== b.id) { cancelAnimationFrame(b.raf); b.el.remove(); pelotas.delete(pid); } });
+    quieren.forEach((id, pid) => {
+      let b = pelotas.get(pid);
+      if (!b) {
+        const el = document.createElement('div');
+        el.className = 'pelota-mar cayo' + (pid === yoEnElMar() ? ' mia' : ''); el.dataset.pid = pid;
+        el.innerHTML = `<span class="bola">${ARTE.item(id)}</span><b class="cuenta"></b>`;
+        sky.appendChild(el);
+        b = { el, id, pid, n: 0, t0: 0, cae: true, raf: 0 };
+        pelotas.set(pid, b);
+      }
+      if (fantasma && !b.cae) caePelota(b, false); // con el Holandés, a la arena
+      if (b.cae) quietaEn(b);
+    });
   }
   const pies = (pid) => { const p = escena.get(pid), r = p && p.el.getBoundingClientRect(), s = document.getElementById('sky').getBoundingClientRect(); return r ? [r.left + r.width / 2 - s.left + 9, r.bottom - s.top - 2] : [innerWidth / 2, innerHeight * 0.78]; };
-  const cabeza = (pid) => { const p = escena.get(pid), r = p && p.el.getBoundingClientRect(), s = document.getElementById('sky').getBoundingClientRect(); return r ? [r.left + r.width / 2 - s.left, r.top - s.top - 6] : [innerWidth / 2, innerHeight * 0.7]; };
-  function ubicarPelota(x, y) {
-    if (!pelota) return;
-    pelota.x = x; pelota.y = y;
-    pelota.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  function ubicarPelota(b, x, y) {
+    b.x = x; b.y = y;
+    b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
   }
-  function quietaEn(pid) { const [x, y] = pies(pid); ubicarPelota(x, y); }
+  function quietaEn(b) { const [x, y] = pies(b.pid); ubicarPelota(b, x, y); }
   function tocarPelota(x, y) {
-    if (!pelota) return false;
-    const s = document.getElementById('sky').getBoundingClientRect(), dx = x - s.left - pelota.x, dy = y - s.top - pelota.y;
-    if (dx * dx + dy * dy > 34 * 34) return false;
-    const k = pelota.cae ? 1 : (Date.now() - pelota.t0) / VUELO;
-    if (!pelota.cae && k < 0.35) return true; // recién salió: todavía no se puede volver a tocar
-    const otros = [...escena.keys()].filter((pid) => pid !== pelota.a);
-    const a = otros.length ? otros[Math.floor(Math.random() * otros.length)] : pelota.a;
-    pelota.yoToque = true;
-    pase(pelota.cae ? 1 : pelota.n + 1, a, Date.now());
-    S.enviarMar({ t: 'pelota', n: pelota.n, a, t0: pelota.t0 });
+    const b = pelotas.get(yoEnElMar());
+    if (!b) return false;
+    const s = document.getElementById('sky').getBoundingClientRect(), dx = x - s.left - b.x, dy = y - s.top - b.y;
+    if (dx * dx + dy * dy > 36 * 36) return false;
+    if (fantasma) return true; // con el Holandés no se juega
+    const k = b.cae ? 1 : (Date.now() - b.t0) / VUELO;
+    if (!b.cae && k < 0.45) return true; // todavía sube: hay que esperar que baje
+    b.yoToque = true;
+    toque(b, b.cae ? 1 : b.n + 1);
+    S.enviarMar({ t: 'pelota', n: b.n });
     return true;
   }
-  function pase(n, a, t0) {
-    if (!pelota || !escena.has(a)) return;
-    if (!pelota.cae && n <= pelota.n && t0 <= pelota.t0) return; // ya lo tenía
-    pelota.n = Math.max(n, pelota.cae ? 0 : pelota.n); pelota.de = pelota.a; pelota.a = a; pelota.t0 = t0; pelota.cae = false;
-    pelota.desde = [pelota.x, pelota.y];
-    pelota.el.classList.remove('cayo'); pelota.el.classList.add('vuela');
-    pelota.el.querySelector('.cuenta').textContent = pelota.n > 1 ? pelota.n : '';
+  // Un toque: la pelota sube desde donde está y vuelve a bajar a los pies de su dueño.
+  function toque(b, n) {
+    b.n = n; b.t0 = Date.now(); b.cae = false; b.desde = [b.x, b.y];
+    b.el.classList.remove('cayo'); b.el.classList.add('vuela');
+    b.el.querySelector('.cuenta').textContent = n > 1 ? n : '';
     INICIO.golpe();
-    if (!pelota.raf) pelota.raf = requestAnimationFrame(volarPelota);
+    if (!b.raf) b.raf = requestAnimationFrame(() => volarPelota(b));
   }
-  function volarPelota() {
-    if (!pelota) return;
-    pelota.raf = 0;
-    const k = (Date.now() - pelota.t0) / VUELO, [x0, y0] = pelota.desde, [x1, y1] = cabeza(pelota.a);
+  // Lo que manda el dueño: en los demás celus su pelota hace el mismo toque.
+  function toqueDeOtro(pid, n) { const b = pelotas.get(pid); if (b && !fantasma && n > 0) toque(b, n); }
+  function volarPelota(b) {
+    b.raf = 0;
+    if (pelotas.get(b.pid) !== b || b.cae) return;
+    const k = (Date.now() - b.t0) / VUELO, [x0, y0] = b.desde, [x1, y1] = pies(b.pid);
     if (k < 1) {
-      const u = Math.max(0, k), alto = Math.min(110, 50 + Math.abs(x1 - x0) * 0.35);
-      ubicarPelota(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - alto * 4 * u * (1 - u));
-      pelota.raf = requestAnimationFrame(volarPelota);
+      const alto = 90 + Math.min(5, b.n) * 6;
+      ubicarPelota(b, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - alto * 4 * k * (1 - k));
+      b.raf = requestAnimationFrame(() => volarPelota(b));
       return;
     }
-    if (k < 1.12) { ubicarPelota(x1, y1); pelota.raf = requestAnimationFrame(volarPelota); return; } // un ratito para tocarla justo
-    // nadie la tocó: cae
-    const n = pelota.n;
-    pelota.cae = true; pelota.el.classList.remove('vuela'); pelota.el.classList.add('cayo');
-    quietaEn(pelota.a);
-    if (n > 1) {
-      if (pelota.yoToque) S.record('pases.max', n);
+    if (k < 1.1) { ubicarPelota(b, x1, y1); b.raf = requestAnimationFrame(() => volarPelota(b)); return; } // un ratito para tocarla justo
+    caePelota(b, true);
+  }
+  function caePelota(b, contar) {
+    cancelAnimationFrame(b.raf); b.raf = 0;
+    const n = b.n, c = b.el.querySelector('.cuenta');
+    b.cae = true; b.el.classList.remove('vuela'); b.el.classList.add('cayo');
+    quietaEn(b);
+    if (contar && n > 1) {
+      if (b.yoToque) S.record('pases.max', n);
       const rec = Math.max(S.maxDeTodos('pases.max'), n);
-      pelota.el.querySelector('.cuenta').textContent = `${n} pases · récord ${rec}`;
-      setTimeout(() => { if (pelota && pelota.cae) pelota.el.querySelector('.cuenta').textContent = ''; }, 3000);
-    } else pelota.el.querySelector('.cuenta').textContent = '';
-    pelota.n = 0; pelota.yoToque = false;
+      c.textContent = `${n} toques · récord ${rec}`;
+      setTimeout(() => { if (b.cae) c.textContent = ''; }, 3000);
+    } else c.textContent = '';
+    b.n = 0; b.yoToque = false;
   }
 
   // ---------- los juegos y los lujos nuevos en Mirar el mar ----------
