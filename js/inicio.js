@@ -449,6 +449,7 @@ window.INICIO = (function () {
     const c = ctx();
     if (!c) return;
     if (!escuchando) { escuchando = true; c.addEventListener('statechange', () => { acomodar(); }); }
+    if (window.SONIDO && SONIDO.sesion) SONIDO.sesion(true); // con "que suene igual", la música suena aunque esté en silencio
     if (c.state !== 'running') { c.resume().catch(() => {}); return; }
     clearTimeout(corte); corte = null;
     if (!motor) {
@@ -483,6 +484,7 @@ window.INICIO = (function () {
     corte = setTimeout(() => {
       clearInterval(reloj); reloj = null; corte = null;
       if (motor) { motor.cerrar(); motor = null; }
+      if (window.SONIDO && SONIDO.siesta) SONIDO.siesta(); // sin música, el audio se duerme en un rato
     }, seg * 1000 + 150);
   }
   // Si alguien toca más de 10 notas seguidas, la melodía de la app se va con un fundido; 2 s después de la última nota

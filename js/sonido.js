@@ -6,16 +6,39 @@ window.SONIDO = (function () {
   const AC = window.AudioContext || window.webkitAudioContext;
   let ctx = null, out = null, seco = null, noise = null, pend = null;
   // Por defecto no corta la música de otras apps y respeta el modo silencio del iPhone. Quien elige que suene igual
-  // (el aviso del inicio, solo en iPhone) pasa a 'playback': suena aunque el celu esté en silencio.
+  // (el aviso del inicio, solo en iPhone) pasa a 'playback' mientras suena la música: suena aunque el celu esté en silencio.
+  // Fuera de eso, siempre 'ambient': con 'playback' el iPhone trata la app como un reproductor y la muestra en la pantalla
+  // bloqueada como si algo estuviera sonando.
   const SILENCIO = 'colonia.silencio';
   const sonarIgual = () => { try { return localStorage.getItem(SILENCIO) === 'sonar'; } catch (e) { return false; } };
-  function sesion() { if (navigator.audioSession) { try { navigator.audioSession.type = sonarIgual() ? 'playback' : 'ambient'; } catch (e) { /* no pasa nada */ } } }
-  sesion();
+  const musicaSonando = () => !!(window.INICIO && INICIO.sonando && INICIO.sonando());
+  function sesion(musica = musicaSonando()) {
+    if (!navigator.audioSession) return;
+    const tipo = musica && sonarIgual() && !document.hidden ? 'playback' : 'ambient';
+    try { if (navigator.audioSession.type !== tipo) navigator.audioSession.type = tipo; } catch (e) { /* no pasa nada */ }
+  }
+  sesion(false);
   function sonarEnSilencio() {
     try { localStorage.setItem(SILENCIO, 'sonar'); } catch (e) { /* queda como está */ }
     sesion();
     if (ctx && ctx.state === 'running') ctx.suspend().then(() => ctx.resume()).catch(() => {});
   }
+  // Cuando no suena nada, el audio se duerme: al salir de la app (pantalla bloqueada, otra app) enseguida, y adentro de la
+  // app después de unos segundos sin sonidos ni música. Así el iPhone no muestra a Colonia como si estuviera reproduciendo.
+  // Se despierta solo con el próximo sonido (run) o con la música (INICIO lo reanuda).
+  function dormir() {
+    clearTimeout(siestaT);
+    if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+    sesion(false);
+    if (navigator.mediaSession) { try { navigator.mediaSession.playbackState = 'none'; navigator.mediaSession.metadata = null; } catch (e) { /* nada */ } }
+  }
+  let siestaT = null;
+  function siesta() {
+    clearTimeout(siestaT);
+    siestaT = setTimeout(() => { if (!musicaSonando()) dormir(); }, 6000);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) dormir(); else siesta(); });
+  addEventListener('pagehide', dormir);
 
   function init() {
     if (ctx || !AC) return;
@@ -40,12 +63,14 @@ window.SONIDO = (function () {
     if (!ctx) return;
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     if (pend && ctx.state === 'running') { const p = pend; pend = null; if (performance.now() - p.t < 12000) p.fn(); }
+    siesta(); // si al final no suena nada, se vuelve a dormir
   }
   ['pointerdown', 'pointerup', 'touchend', 'keydown'].forEach((ev) => addEventListener(ev, unlock, { capture: true, passive: true }));
 
   function run(fn, keep) {
     init();
     if (!ctx) return;
+    siesta();
     if (ctx.state === 'running') { fn(); return; }
     let done = false;
     ctx.resume().then(() => { if (!done && ctx.state === 'running') { done = true; pend = null; fn(); } }).catch(() => {});
@@ -186,5 +211,5 @@ window.SONIDO = (function () {
 
   // La música del inicio usa el mismo contexto de audio.
   const audio = () => { init(); return ctx; };
-  return { plop, trtss, chap, si, no, monedas, bocina, audio, sonarEnSilencio, sonarIgual };
+  return { plop, trtss, chap, si, no, monedas, bocina, audio, sonarEnSilencio, sonarIgual, sesion, siesta };
 })();
