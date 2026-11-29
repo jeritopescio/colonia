@@ -105,15 +105,28 @@
 
   // ---------- altarcito playero ----------
   const SAND_TOP = 0.5, SAND_BOT = 0.97, MAR_TOP = 0.35, MAR_BOT = 0.445;
-  const ZONAS = { arena: [SAND_TOP, SAND_BOT], fondo: [SAND_TOP, SAND_TOP + 0.09], mar: [MAR_TOP, MAR_BOT] };
-  const RANGO = { mar: 0, fondo: 1, arena: 2 };
+  // Dónde puede ir cada cosa (el pie de la cosa, en fracción del alto): lo que vuela, en el cielo (arriba del horizonte);
+  // la moto y la banana, en la orilla (la espuma); el resto, en el mar o en la arena.
+  const ZONAS = { arena: [SAND_TOP, SAND_BOT], fondo: [SAND_TOP, SAND_TOP + 0.09], mar: [MAR_TOP, MAR_BOT], orilla: [0.43, 0.49], cielo: [0.1, 0.29] };
+  const RANGO = { cielo: -1, mar: 0, orilla: 1, fondo: 1, arena: 2 };
+  // Sin sombrita en la arena (el dibujo ya la tiene, o son cosas chatas). Las mascotas tampoco.
+  const SIN_SOMBRA = new Set(['porro', 'toalla', 'lona', 'fogata', 'cofre', 'sombrero', 'dados', 'lentes', 'anteojos2', 'anteojos3', 'gorra', 'piluso', 'kayak',
+    'caracoles', 'chozita', 'tabla', 'heladerita', 'rabas', 'reposera', 'lobo', 'estudiantes', 'caipirinha', 'reposeraarg', 'tejos']);
+  const sinSombra = (id) => SIN_SOMBRA.has(id) || !!(shopItem(id) || {}).sub;
+  // Lo que se pone encima de otras cosas (y de las mascotas): siempre adelante.
+  const ACCESORIOS = new Set(['lentes', 'anteojos2', 'anteojos3', 'sombrero', 'gorra', 'piluso']);
+  // La sombrilla, la carpa y el mangrullo dan sombra en la arena, como la sombrilla de Mirar el mar.
+  const DA_SOMBRA = new Set(['sombrilla', 'carpa', 'mangrullo']);
+  // Tamaños que se eligen en cada cosa: lo de siempre es el mediano.
+  const TAMANOS = [['chico', 0.7, 'Chico'], ['medio', 1, 'Mediano'], ['grande', 1.35, 'Grande']];
+  const tamDe = (p) => (p && p.s) || 1;
   const ESCALA = 1.3, HOLD = 260, SLOP = 9, ZMAX = 3; // tamaño general, ms para agarrar, px de tolerancia, zoom máximo
   const REFUGIO = { sombrilla: { x: 0.26, y: 0.6 }, carpa: { x: 0.27, y: 0.6 } };
   const shopItem = (id) => D.SHOP.find((x) => x.id === id) || D.SHOP.find((x) => x.id === D.ALIAS[id]);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const zonaDe = (id) => (shopItem(id) || {}).z || 'arena';
   const persp = (y) => 0.82 + 0.18 * clamp((y - SAND_TOP) / (SAND_BOT - SAND_TOP), 0, 1);
-  const escala = (id, y) => (zonaDe(id) === 'mar' ? 0.72 + 0.28 * clamp((y - MAR_TOP) / (MAR_BOT - MAR_TOP), 0, 1) : persp(y));
+  const escala = (id, y) => { const z = zonaDe(id); return z === 'mar' ? 0.72 + 0.28 * clamp((y - MAR_TOP) / (MAR_BOT - MAR_TOP), 0, 1) : z === 'cielo' ? 0.9 : persp(y); };
   const area = (id) => { const z = ARTE.size(id); return z.w * z.h; };
   function rnd(seed) { let h = hash(seed); return () => { h = (h + 0x6D2B79F5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   const fresh = new Set(); // cosas recién compradas: caen del cielo
@@ -125,23 +138,34 @@
   // (lo que ya estaba acomodado no se mueve). En la página, .mundo mide K × K y las posiciones van en fracción del mundo
   // (x / K, y / K).
   const zonaY = (zona, K = 1) => { const [a, b] = ZONAS[zona]; return zona === 'arena' ? [a, b + K - 1] : [a, b]; };
+  // Lo que vuela tiene que entrar entero en el cielo: cuanto más alto es el dibujo (y más grande lo elegiste), más abajo va su pie.
+  function rangoY(id, K = 1, s = 1) {
+    const z = zonaDe(id), [a, b] = zonaY(z, K);
+    if (z !== 'cielo') return [a, b];
+    const sz = ARTE.size(id), alto = sz.h / 4 * ESCALA * escala(id, 0) * s / 100 * 0.8; // en altos de pantalla (el cuadro es 4:5)
+    return [clamp(alto + 0.03, a, b), b];
+  }
   function spot(pid, it, place, K = 1) {
     const p = place[it.k];
-    if (p && p.x != null) return p;
-    const r = rnd(pid + it.k), zona = zonaDe(it.id), [a, b] = zonaY(zona, K);
+    const r = rnd(pid + it.k), zona = zonaDe(it.id), [a, b] = rangoY(it.id, K, tamDe(p));
+    // Lo ya acomodado queda donde estaba; si su zona cambió (lo que vuela pasó al cielo), se lo lleva a su zona.
+    if (p && p.x != null) return p.y >= a - 0.001 && p.y <= b + 0.001 ? p : Object.assign({}, p, { y: a + r() * (b - a) });
     return Object.assign({}, p, { x: 0.12 + r() * (K - 0.24), y: zona === 'arena' ? a + 0.1 + r() * (b - a - 0.12) : a + r() * (b - a) });
   }
-  const itWidth = (id, y, K = 1) => ((y == null ? ARTE.size(id).w / 4 : ARTE.size(id).w / 4 * ESCALA * escala(id, y)) / K).toFixed(2) + '%';
-  const itStyle = (id, x, y, z, flat, K = 1) => `left:${(x * 100).toFixed(2)}%;top:${(y / K * 100).toFixed(2)}%;width:${itWidth(id, flat ? null : y, K)};z-index:${z}`;
+  const itWidth = (id, y, K = 1, s = 1) => ((y == null ? ARTE.size(id).w / 4 : ARTE.size(id).w / 4 * ESCALA * escala(id, y)) * s / K).toFixed(2) + '%';
+  const itStyle = (id, x, y, z, flat, K = 1, s = 1) => `left:${(x * 100).toFixed(2)}%;top:${(y / K * 100).toFixed(2)}%;width:${itWidth(id, flat ? null : y, K, s)};z-index:${z}`;
   const FONDO_LOTE = { 1.5: 'fondo-15', 2: 'fondo-2', 3: 'fondo-3' };
   const colorOf = (it, p) => (p && p.c) || shopItem(it.id).col || null;
-  const ordenIt = (a, b) => RANGO[zonaDe(a.id)] - RANGO[zonaDe(b.id)] || area(b.id) - area(a.id) || a.y - b.y;
-  const zDe = (id, i) => (zonaDe(id) === 'mar' ? 1 : i + 4); // mar 1, refugio 2, cartel 3, el resto arriba
+  const acc = (id) => (ACCESORIOS.has(id) ? 1 : 0);
+  const ordenIt = (a, b) => RANGO[zonaDe(a.id)] - RANGO[zonaDe(b.id)] || acc(a.id) - acc(b.id) || area(b.id) * (b.s || 1) ** 2 - area(a.id) * (a.s || 1) ** 2 || a.y - b.y;
+  const zDe = (id, i) => (zonaDe(id) === 'mar' || zonaDe(id) === 'cielo' ? 1 : i + 4); // mar y cielo 1, cartel 3, el resto arriba
   function itHTML(pid, it, p, i, K = 1) {
     const sh = shopItem(it.id), h = hash(pid + it.k), art = ARTE.item(it.id, colorOf(it, p)), x = clamp(p.x, 0.02, K - 0.02) / K;
-    const clip = sh.anim === 'salta' || sh.anim === 'cola';
-    const vars = sh.anim ? `;--t:${(7 + (h % 40) / 10).toFixed(1)}s;--d:-${((h >> 3) % 70 / 10).toFixed(1)}s` : '';
-    return `<div class="it${zonaDe(it.id) === 'mar' ? ' mar' : ''}${sh.anim ? ' ' + sh.anim : ''}" data-k="${it.k}" data-id="${it.id}" data-x="${x}" data-y="${p.y}" style="${itStyle(it.id, x, p.y, zDe(it.id, i), false, K)}${vars}">${clip ? `<span class="recorte">${art}</span>` : art}</div>`;
+    const clip = sh.anim === 'salta' || sh.anim === 'cola', zona = zonaDe(it.id), s = tamDe(p);
+    // (>>> y no >>: con >> la mitad de las cosas daba un retraso "--3.2s", que no vale, y se quedaban quietas)
+    const vars = sh.anim ? `;--t:${(7 + (h % 40) / 10).toFixed(1)}s;--d:-${((h >>> 3) % 70 / 10).toFixed(1)}s` : '';
+    const cls = (zona === 'mar' || zona === 'cielo' || zona === 'orilla' ? ' ' + zona : '') + (sh.anim ? ' ' + sh.anim : '') + (sinSombra(it.id) ? ' sin-sombra' : '') + (DA_SOMBRA.has(it.id) ? ' da-sombra' : '');
+    return `<div class="it${cls}" data-k="${it.k}" data-id="${it.id}" data-x="${x}" data-y="${p.y}" data-s="${s}" style="${itStyle(it.id, x, p.y, zDe(it.id, i), false, K, s)}${vars}">${clip ? `<span class="recorte">${art}</span>` : art}</div>`;
   }
   // ---------- hallazgos: la botella del mar y la galleta de arroz ----------
   // Aparecen solas en tu altarcito algunos días. Se abren tocándolas y dan monedas; si no la abrís ese día, se la lleva la marea.
@@ -237,10 +261,11 @@
   }
   function altarHTML(pid, editable) {
     const a = S.altar(pid), K = S.loteAncho(pid);
-    const placed = a.items.map((it) => ({ it, p: spot(pid, it, a.place, K) })).filter((x) => !x.p.off)
-      .sort((u, v) => ordenIt({ id: u.it.id, y: u.p.y }, { id: v.it.id, y: v.p.y }));
-    const R = a.refugio;
-    const ref = R ? `<div class="it fixed" data-k="${R.k}" data-id="${R.id}" style="${itStyle(R.id, REFUGIO[R.id].x / K, REFUGIO[R.id].y, 2, true, K)}">${ARTE.item(R.id, colorOf(R, a.place[R.k]))}</div>` : '';
+    // La sombrilla (o la carpa) se acomoda como cualquier cosa; mientras no la muevas, queda donde estuvo siempre.
+    const R = a.refugio, enRef = R ? Object.assign({ x: REFUGIO[R.id].x, y: REFUGIO[R.id].y }, a.place[R.k]) : null;
+    const placed = a.items.map((it) => ({ it, p: spot(pid, it, a.place, K) })).concat(R ? [{ it: R, p: Object.assign({}, enRef, { off: 0 }) }] : []).filter((x) => !x.p.off)
+      .sort((u, v) => ordenIt({ id: u.it.id, y: u.p.y, s: tamDe(u.p) }, { id: v.it.id, y: v.p.y, s: tamDe(v.p) }));
+    const ref = '';
     const name = person(pid).n;
     const cw = ARTE.cartelIA ? 23 : (Math.max(60, Math.min(110, 14 + name.length * 7.2)) + 4) / 4;
     // Dirección completa: un url() relativo dentro de una variable se resolvería desde css/, no desde la página.
@@ -261,7 +286,7 @@
     const a = S.altar();
     const off = a.items.filter((it) => (a.place[it.k] || {}).off);
     if (!off.length) return '';
-    return `<div class="eyebrow">En la bolsa</div><div class="bolsa">${off.map((it) => `<button data-out="${it.k}" aria-label="Sacar ${esc(shopItem(it.id).n)}">${ARTE.item(it.id, colorOf(it, a.place[it.k]))}</button>`).join('')}</div>`;
+    return `<div class="eyebrow">En el bolso</div><div class="bolsa">${off.map((it) => `<button data-out="${it.k}" aria-label="Sacar ${esc(shopItem(it.id).n)}">${ARTE.item(it.id, colorOf(it, a.place[it.k]))}</button>`).join('')}</div>`;
   }
   // Cae desde h (fracción del alto del altarcito) hasta donde está parado. Todo con transform: va liso aunque el celu esté ocupado.
   const PIE = 'translate(-50%, -100%)', GRAVEDAD = 6.5;
@@ -280,11 +305,16 @@
     const px = h * box.offsetHeight / (+(box.closest('.altar') || { dataset: {} }).dataset.k || 1);
     const ms = clamp(Math.sqrt(2 * h / GRAVEDAD) * 1000, 55, 480);
     let over = false;
+    if (zonaDe(el.dataset.id) === 'cielo') { // lo que vuela no cae: aparece flotando donde lo soltaste
+      el.animate([{ opacity: 0.4, transform: `${PIE} translate3d(0,-10px,0)` }, { opacity: 1, transform: PIE }], { duration: 380, easing: 'ease-out' });
+      if (done) setTimeout(done, 380);
+      return;
+    }
     const land = () => {
       if (over) return;
       over = true; clearTimeout(safety);
       const fuerza = clamp(h / 0.3 + 0.15, 0, 1);
-      if (zonaDe(el.dataset.id) === 'mar') SONIDO.chap(fuerza);
+      if (zonaDe(el.dataset.id) === 'mar' || zonaDe(el.dataset.id) === 'orilla') SONIDO.chap(fuerza);
       else { SONIDO.trtss(fuerza); polvo(box, +el.dataset.x, +el.dataset.y); }
       el.classList.remove('plop'); void el.offsetWidth; el.classList.add('plop');
       if (h > 0.07) el.animate([{ transform: PIE }, { transform: `${PIE} translate3d(0,${-Math.min(14, px * 0.1)}px,0)`, easing: 'ease-in' }, { transform: PIE }], { duration: 170, easing: 'ease-out' });
@@ -294,8 +324,8 @@
     el.animate([{ transform: `${PIE} translate3d(0,${-px}px,0)` }, { transform: PIE }], { duration: ms, easing: 'cubic-bezier(.55,.085,.68,.53)' }).onfinish = land;
   }
   function restack(box) {
-    [...box.querySelectorAll('.it:not(.fixed)')]
-      .sort((u, v) => ordenIt({ id: u.dataset.id, y: +u.dataset.y }, { id: v.dataset.id, y: +v.dataset.y }))
+    [...box.querySelectorAll('.it[data-k]:not(.fixed)')] // las botellas y galletas del mar no entran: no son cosas del kiosco
+      .sort((u, v) => ordenIt({ id: u.dataset.id, y: +u.dataset.y, s: +u.dataset.s || 1 }, { id: v.dataset.id, y: +v.dataset.y, s: +v.dataset.s || 1 }))
       .forEach((el, i) => (el.style.zIndex = zDe(el.dataset.id, i)));
   }
   // Un dedo: tocar abre la cosa; mantener la agarra; deslizar scrollea la página (o recorre la playa si hay zoom).
@@ -339,10 +369,11 @@
 
     function agarrar() {
       const t = g, el = t.el, id = el.dataset.id, x0 = +el.dataset.x, y0 = +el.dataset.y, p0 = escala(id, y0);
-      const [ymin, ymax] = zonaY(zonaDe(id), K), r = box.getBoundingClientRect(), W = box.offsetWidth, H = box.offsetHeight / K;
-      const shadow = document.createElement('i'); shadow.className = 'ground';
-      shadow.style.width = (ARTE.size(id).w / 4 * ESCALA * 0.7 / K) + '%';
-      const d = g = { tipo: 'drag', el, id, pointer: t.pointer, x0, y0, ymin, ymax, rw: r.width, rh: r.height, sx: t.lx, sy: t.ly, gx: x0, gy: y0, fy: y0, moved: false, shadow };
+      const [ymin, ymax] = rangoY(id, K, +el.dataset.s || 1), r = box.getBoundingClientRect(), W = box.offsetWidth, H = box.offsetHeight / K;
+      const shadow = document.createElement('i'), vuela = zonaDe(id) === 'cielo'; shadow.className = 'ground';
+      shadow.style.width = (ARTE.size(id).w / 4 * ESCALA * 0.7 * (+el.dataset.s || 1) / K) + '%';
+      if (vuela) shadow.style.display = 'none';
+      const d = g = { tipo: 'drag', el, id, pointer: t.pointer, x0, y0, ymin, ymax, rw: r.width, rh: r.height, sx: t.lx, sy: t.ly, gx: x0, gy: y0, fy: y0, moved: false, shadow, vuela };
       d.paint = () => {
         el.style.transform = `${PIE} translate3d(${((d.gx - x0) * W).toFixed(1)}px,${((d.fy - y0) * H).toFixed(1)}px,0) scale(${(escala(id, d.gy) / p0).toFixed(3)})`;
         shadow.style.transform = `translate3d(${(d.gx * W).toFixed(1)}px,${(d.gy * H).toFixed(1)}px,0) translate(-50%,-50%) scale(${escala(id, d.gy).toFixed(3)})`;
@@ -357,7 +388,7 @@
       const d = g, el = d.el; g = null;
       d.shadow.remove(); el.classList.remove('held'); el.style.transform = '';
       el.dataset.x = d.gx; el.dataset.y = d.gy;
-      el.style.left = (d.gx * 100) + '%'; el.style.top = (d.gy / K * 100) + '%'; el.style.width = itWidth(d.id, d.gy, K);
+      el.style.left = (d.gx * 100) + '%'; el.style.top = (d.gy / K * 100) + '%'; el.style.width = itWidth(d.id, d.gy, K, +el.dataset.s || 1);
       caer(el, box, Math.max(d.gy - d.fy, 0.03), () => { restack(box); dragging = false; });
       if (d.moved) S.setPlace(el.dataset.k, { x: +(d.gx * K).toFixed(4), y: +d.gy.toFixed(4) });
     }
@@ -391,7 +422,7 @@
         g.gx = clamp(g.x0 + dx / g.rw, 0.05 / K, 1 - 0.05 / K);
         const ay = clamp(g.y0 + dy / g.rh * K, 0.04, K - 0.01);
         g.gy = clamp(ay, g.ymin, g.ymax);
-        g.fy = Math.min(ay, g.gy - LIFT * Math.min(1, dist / 26));
+        g.fy = g.vuela ? g.gy : Math.min(ay, g.gy - LIFT * Math.min(1, dist / 26));
         g.paint();
       } else if (g.tipo === 'pinch') {
         if (pts.size < 2) return;
@@ -476,7 +507,8 @@
       ${it.sub ? `<p class="muted" style="margin:-6px 0 0">${esc(it.sub)}</p>` : ''}${from}
       ${it.d ? `<p class="desc">${esc(it.d)}</p>` : ''}
       ${editable && it.col ? `<div class="swatches">${D.COLORS.map((c) => `<button data-c="${c}" class="${c === cur ? 'on' : ''}" style="--c:${c}" aria-label="Pintar"></button>`).join('')}</div>` : ''}
-      <div class="row" style="justify-content:center">${editable && it.side !== 'R' ? '<button class="btn ghost" id="bag">Guardar en la bolsa</button>' : ''}<button class="btn" data-close>Listo</button></div>
+      ${editable ? `<div class="tamanos" role="group" aria-label="Tamaño">${TAMANOS.map(([t, v, n]) => `<button data-tam="${v}" class="${v === tamDe(a.place[k]) ? 'on' : ''}" aria-pressed="${v === tamDe(a.place[k])}"><i class="t-${t}" aria-hidden="true"></i>${n}</button>`).join('')}</div>` : ''}
+      <div class="row" style="justify-content:center">${editable && it.side !== 'R' ? '<button class="btn ghost" id="bag">Guardar en el bolso</button>' : ''}<button class="btn" data-close>Listo</button></div>
       ${venta ? `<button class="vender" id="vender">Venderlo por ${venta} <span class="coin"></span></button>` : ''}</div>`,
     (bg) => {
       const vb = bg.querySelector('#vender');
@@ -487,11 +519,42 @@
         bg.querySelector('#big').innerHTML = ARTE.item(id, b.dataset.c);
         el.innerHTML = ARTE.item(id, b.dataset.c);
       }));
+      bg.querySelectorAll('[data-tam]').forEach((b) => b.addEventListener('click', () => {
+        const s = +b.dataset.tam;
+        S.setPlace(k, { s });
+        bg.querySelectorAll('[data-tam]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+        const K = +(el.closest('.altar') || { dataset: {} }).dataset.k || 1;
+        el.dataset.s = s;
+        // si vuela y ahora es más grande, baja lo justo para que entre en el cielo
+        const [ya] = rangoY(id, K, s);
+        if (+el.dataset.y < ya) { el.dataset.y = ya; el.style.top = (ya / K * 100) + '%'; S.setPlace(k, { x: +(+el.dataset.x * K).toFixed(4), y: +ya.toFixed(4) }); }
+        el.style.width = itWidth(id, +el.dataset.y, K, s);
+        const box = el.closest('.mundo'); if (box) restack(box);
+        el.classList.remove('plop'); void el.offsetWidth; el.classList.add('plop');
+      }));
       const bag = bg.querySelector('#bag');
       if (bag) bag.addEventListener('click', () => { S.setPlace(k, { off: 1 }); bg.remove(); render(); });
       const am = bg.querySelector('[data-de]');
       if (am) am.addEventListener('click', () => { document.querySelectorAll('.sheet-bg').forEach((x) => x.remove()); carta(am.dataset.de); });
     });
+  }
+  // Tu colección del kiosco: lo que falta (con su precio o su nivel) y lo que ya compraste. Es la misma cuenta del logro
+  // "Coleccionista del kiosco": vale lo comprado por vos, aunque lo hayas vendido; lo que te regalaron no cuenta.
+  const coleccionTodas = () => D.SHOP.filter((x) => !x.retirado && !x.unico && x.side !== 'R' && ARTE.has(x.id)).sort((a, b) => a.lv - b.lv || a.p - b.p);
+  function coleccionSheet() {
+    const L = S.level(), comp = S.compradas(), regal = new Set(S.altar().items.filter((it) => it.from).map((it) => it.id));
+    const todas = coleccionTodas(), tengo = todas.filter((x) => comp.has(x.id)), faltan = todas.filter((x) => !comp.has(x.id));
+    const cel = (x) => {
+      const ok = comp.has(x.id), reg = !ok && regal.has(x.id);
+      const que = ok ? 'comprada' : reg ? '🎁 te la regalaron' : x.lv > L + 1 ? `nivel ${x.lv}` : `${S.precio(x)} <span class="coin"></span>`;
+      return `<li class="${ok ? 'ok' : 'falta'}"><span class="mini">${ARTE.item(x.id, x.col)}</span><span class="small">${esc(x.n)}</span><span class="small muted">${que}</span></li>`;
+    };
+    const bg = sheet(`<div style="display:grid;gap:12px"><h2>Tu colección del kiosco</h2>
+      <p class="small muted" style="margin:0">Compraste <b>${tengo.length} de ${todas.length}</b>. Para el logro <b>Coleccionista del kiosco</b> vale lo que compraste para vos, aunque después lo hayas vendido. Lo que te regalaron no cuenta.</p>
+      ${faltan.length ? `<div class="eyebrow">Te faltan (${faltan.length})</div><ul class="coleccion">${faltan.map(cel).join('')}</ul>` : '<p style="margin:0">¡Tenés todo el kiosco! 🛍️</p>'}
+      ${tengo.length ? `<details><summary class="small">Ya las compraste (${tengo.length})</summary><ul class="coleccion">${tengo.map(cel).join('')}</ul></details>` : ''}
+      <div class="row" style="justify-content:center"><button class="btn ghost" data-close>Listo</button><button class="btn" id="alKiosco" style="--c:var(--butter)">Ir al kiosco</button></div></div>`);
+    bg.querySelector('#alKiosco').addEventListener('click', () => { bg.remove(); go('kiosco'); });
   }
   let regalarA = null; // si se entra al kiosco desde el altarcito de alguien, es para regalarle a esa persona
   function visit(pid) {
@@ -1813,9 +1876,10 @@
       screen.innerHTML = `${top()}
         <div class="spread"><h1 class="on-sky" style="font-size:1.7rem">Tu altarcito playero</h1><a class="btn" href="#kiosco" style="--c:var(--butter);text-decoration:none">Kiosco</a></div>
         <div class="card">${altarHTML(S.me, true)}
-          <p class="small muted" style="margin:0">Mantené apretada una cosa para moverla. Tocala para verla, pintarla o guardarla. ${S.loteAncho() > 1 ? 'Con dos dedos te acercás y te alejás; acercado, deslizá para recorrer tu playa.' : 'Con dos dedos te acercás.'}${D.LOTES[S.lote()] ? ' ¿Te queda chica? En el kiosco hay lotes de playa.' : ''}</p>${bolsaHTML()}
+          <p class="small muted" style="margin:0">Mantené apretada una cosa para moverla. Tocala para verla, pintarla, cambiarle el tamaño o guardarla. ${S.loteAncho() > 1 ? 'Con dos dedos te acercás y te alejás; acercado, deslizá para recorrer tu playa.' : 'Con dos dedos te acercás.'}${D.LOTES[S.lote()] ? ' ¿Te queda chica? En el kiosco hay lotes de playa.' : ''}</p>${bolsaHTML()}
           ${S.altar().items.some((it) => it.id === 'avioneta') ? `<button class="btn ghost" id="cartelAvioneta">✏️ Cartel de la avioneta: «${esc(cartelAvioneta(S.me))}»</button>` : ''}
-          ${nHallazgos() ? `<button class="btn ghost hallados-btn" id="misHallazgos">Lo que trajo el mar (${nHallazgos()})</button>` : ''}</div>
+          ${nHallazgos() ? `<button class="btn ghost hallados-btn" id="misHallazgos">Lo que trajo el mar (${nHallazgos()})</button>` : ''}
+          <button class="btn ghost hallados-btn" id="coleccion">🛍️ Tu colección del kiosco: ${coleccionTodas().filter((x) => S.compradas().has(x.id)).length} de ${coleccionTodas().length}</button></div>
         <div class="card"><div class="eyebrow">Altarcitos de la colonia</div>
           <div class="faces visit">${D.PEOPLE.filter((p) => p.id !== S.me).map((p) => `<button class="pick" data-v="${p.id}"><img class="face" src="${face(p.id)}" alt=""><span class="small">${esc(p.n)}</span></button>`).join('')}</div></div>`;
       bindAltar(screen.querySelector('.altar'), true);
@@ -1826,6 +1890,7 @@
       }));
       screen.querySelectorAll('[data-v]').forEach((b) => b.addEventListener('click', () => visit(b.dataset.v)));
       const mh = $('#misHallazgos'); if (mh) mh.addEventListener('click', misHallazgos);
+      $('#coleccion').addEventListener('click', coleccionSheet);
       const ca = $('#cartelAvioneta');
       if (ca) ca.addEventListener('click', () => sheet(`<div style="display:grid;gap:12px"><h2>El cartel de tu avioneta</h2>
         <p class="small muted" style="margin:0">Lo ven todos cuando cruza el cielo en Mirar el mar y en tu altarcito. Hasta 40 letras.</p>
@@ -1860,8 +1925,9 @@
           : `<p class="on-sky-soft" style="margin:0">Todo lo que comprás va a tu altarcito playero. Si lo regalás, además suma experiencia: 1 XP cada 2 monedas. <b>Compraste ${Math.min(tengo, hay)} de las ${hay} cosas del kiosco.</b></p>`}
         ${martes}
         ${loteCard}
-        ${bloque('De fondo', 'Va atrás de todo. Si tenés la carpa, la sombrilla ya no hace falta.', (x) => x.side === 'R' || x.z === 'fondo')}
-        ${bloque('En el mar', 'Flotan o saltan en el agua, detrás de la arena.', (x) => x.z === 'mar')}
+        ${bloque('Sombra', 'Dan sombra en la arena y se mueven como todo. Si tenés la carpa, la sombrilla ya no hace falta.', (x) => x.side === 'R' || x.z === 'fondo')}
+        ${bloque('En el cielo', 'Vuelan arriba de tu playa: se mueven solo por el cielo.', (x) => x.z === 'cielo')}
+        ${bloque('En el mar', 'Flotan o saltan en el agua; la moto y la banana van en la orilla.', (x) => x.z === 'mar' || x.z === 'orilla')}
         ${bloque('En la arena', '', (x) => x.side !== 'R' && !x.z)}`;
       screen.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => {
         const it = shopItem(b.dataset.i);

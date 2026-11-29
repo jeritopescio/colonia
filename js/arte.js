@@ -286,7 +286,10 @@ window.ARTE = (function () {
     delfin: 80, delfinrosa: 80, sombrero: 64, rabas: 70, papas: 64, neoprene: 100, antorchas: 112,
     pure: 72, kuky: 100, botella: 54, galleta: 40, mellis: 118, holandes: 122,
     balde: 64, paletas: 72, bengalas: 70, banana: 130, catalejo: 96, avioneta: 120, barrilete: 100, pelopincho: 120, parlante: 90,
-    cofre: 96, sillon: 104, velero: 130, chozita: 150, estatuas: 120, faro: 150, helicoptero: 124, isla: 150 })
+    cofre: 96, sillon: 130, velero: 130, chozita: 150, estatuas: 120, faro: 150, helicoptero: 124, isla: 150,
+    // 29/11: accesorios, frutas, la lona, la pelota de playa, el Don Satur, la batería y Luna
+    anteojos2: 58, anteojos3: 58, gorra: 56, piluso: 60, lona: 150, pelotaplaya: 56, anana: 52, pera: 40, frutillas: 54, kiwi: 46,
+    donsatur: 54, bateria: 140, luna: 80 })
     .forEach(([id, m]) => { ITEMS[id] = [m, m, null]; });
   // Con el arte nuevo cambian las proporciones: estos usan otro lado mayor que su dibujo viejo.
   const LADO = { carpa: 172, sombrilla: 140, tony: 88, feluchis: 84 };

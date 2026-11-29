@@ -1023,7 +1023,7 @@ window.STORE = (function () {
     logroValor(id, baulTotal) {
       if (id === 'regalos') return api.regalosHechos();
       if (id === 'fotos') return Object.keys(s.photos).length;
-      if (id === 'compras') return new Set(s.owned.filter(Boolean).concat(Object.keys(s.ach).filter((k) => k.startsWith('compra:')).map((k) => k.slice(7)))).size;
+      if (id === 'compras') return api.compradas().size;
       if (id === 'racha') {
         const dias = [...diasConSalvavidas(s.days, s.ach)].sort();
         let mejor = 0, n = 0, prev = null;
@@ -1040,6 +1040,8 @@ window.STORE = (function () {
       if (id === 'nivelBarco') return s.ach.barcoNivelMax || 0;
       return 0;
     },
+    // Las cosas distintas que compraste para vos (aunque después las hayas vendido): las del logro "Coleccionista del kiosco".
+    compradas() { return new Set(s.owned.filter(Boolean).concat(Object.keys(s.ach).filter((k) => k.startsWith('compra:')).map((k) => k.slice(7)))); },
     // 'todo': todos los altarcitos de los demás, o todo el kiosco (sin la sombrilla ni la carpa, que no se pueden tener juntas).
     logroMeta(id, m) {
       if (m !== 'todo') return m;

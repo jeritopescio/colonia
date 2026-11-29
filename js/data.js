@@ -387,7 +387,7 @@ window.DATA = (function () {
   const WRAPPED = { desde: '2027-01-10' };
   // Las mascotas del kiosco: en Mirar el mar aparecen sentadas en la arena si su dueño está mirando (una de cada una) y cada
   // tanto tiran uno de estos.
-  const MASCOTAS = { tulio: 'perro', renu: 'perro', leda: 'perro', pure: 'perro', kuky: 'perro', tony: 'gato', feluchis: 'gato', pompi: 'gato' };
+  const MASCOTAS = { tulio: 'perro', renu: 'perro', leda: 'perro', pure: 'perro', kuky: 'perro', luna: 'perro', tony: 'gato', feluchis: 'gato', pompi: 'gato' };
   const MIMOS = { perro: ['🦴', '🐾', '🎾', '🦴', '🐾'], gato: ['🐟', '🐭', '🐾', '🧶', '🐟'] };
   // La botella entre amigos (desde "Mirar el mar"): una por día; a quien le llega, al abrirla, estas monedas.
   const BOTELLA_AMIGO = 10;
@@ -449,7 +449,7 @@ window.DATA = (function () {
   const SHOP = [
     { id: 'sombrilla', n: 'Sombrilla', p: 40, lv: 1, side: 'R', col: '#f6a38f', d: 'Sombra portátil. Se clava con fe y se vuela con el primer viento.' },
     { id: 'carpa', n: 'Carpa de balneario', p: 110, lv: 3, side: 'R', col: '#a9d6f0', d: 'Lujo de balneario: sombra propia y derecho a mirar feo al que pasa.' },
-    { id: 'mangrullo', n: 'Mangrullo', p: 180, lv: 4, z: 'fondo', d: 'Desde acá arriba se ve todo: el mar, los bañistas y quién no trajo nada para el mate.' },
+    { id: 'mangrullo', n: 'Mangrullo', p: 180, lv: 4, d: 'Desde acá arriba se ve todo: el mar, los bañistas y quién no trajo nada para el mate.' },
 
     { id: 'yate', n: 'Yate', p: 600, lv: 8, z: 'mar', anim: 'flota', d: 'Anclado frente a tu altarcito. Nadie sabe cómo pagaste esto.' },
     { id: 'ballena', n: 'Ballenita', p: 200, lv: 6, z: 'mar', anim: 'salta', d: 'Salta justo cuando mirás para otro lado.' },
@@ -462,6 +462,17 @@ window.DATA = (function () {
     { id: 'protector', n: 'Protector', p: 10, lv: 1, col: '#ffe39a', d: 'Factor 50. Se pasa una vez y se recuerda cuando ya es tarde.' },
     { id: 'lentes', n: 'Lentes de sol', p: 12, lv: 1, col: '#f7b3c6', d: 'Para mirar a cualquiera sin que se note. Se nota.' },
     { id: 'heineken', n: 'Lata de Heineken', p: 12, lv: 1, d: 'La lata verde. Transpira más que vos.' },
+    { id: 'pera', n: 'Pera', p: 8, lv: 1, d: 'Jugosa hasta el codo. Nadie la trae y todos la piden.' },
+    { id: 'kiwi', n: 'Kiwi', p: 8, lv: 1, d: 'Peludo por fuera, verde por dentro. Se come con cucharita y paciencia.' },
+    { id: 'donsatur', n: 'Paquete de Don Satur', p: 12, lv: 1, d: 'Bizcochitos dulces para el mate. Llega lleno a la playa y vacío a la vuelta.' },
+    { id: 'anteojos2', n: 'Anteojos aviador', p: 14, lv: 1, col: '#ffe39a', d: 'Para manejar la lancha que no tenés. A una mascota le quedan increíbles.' },
+    { id: 'anteojos3', n: 'Anteojos redondos', p: 14, lv: 1, col: '#a9d6f0', d: 'Retro, redondos y con opinión sobre todo.' },
+    { id: 'anana', n: 'Ananá', p: 14, lv: 1, d: 'Pelarlo en la arena es un deporte de riesgo. Vale la pena.' },
+    { id: 'pelotaplaya', n: 'Pelota de playa', p: 15, lv: 1, d: 'Gajos de colores y un viento que siempre gana el partido.' },
+    { id: 'gorra', n: 'Gorra', p: 16, lv: 1, col: '#a9d6f0', d: 'Visera para adelante, para atrás o de costado: cada una dice algo distinto.' },
+    { id: 'piluso', n: 'Piluso', p: 16, lv: 1, col: '#b6e5cd', d: 'El gorrito de tela de toda la vida. Le queda bien a cualquiera, con dos patas o con cuatro.' },
+    { id: 'frutillas', n: 'Frutillas con crema', p: 22, lv: 1, d: 'El bowl dura lo que tardan los demás en verlo.' },
+    { id: 'lona', n: 'Lona de playa', p: 30, lv: 1, col: '#a9d6f0', d: 'Con almohadita incluida. La siesta oficial de la colonia.' },
     { id: 'sandia', n: 'Sandía', p: 12, lv: 1, d: 'Se come con las manos y termina en el codo.' },
     { id: 'librito', n: 'Librito', p: 15, lv: 1, col: '#b6e5cd', d: 'Viajó a todas las playas. Sigue en la página doce.' },
     { id: 'futbol', n: 'Pelota de fútbol', p: 15, lv: 1, d: 'Dos ojotas hacen un arco. El que la patea al mar la va a buscar.' },
@@ -490,7 +501,7 @@ window.DATA = (function () {
     { id: 'zorrito', n: 'Zorrito', p: 45, lv: 4, d: 'Vecino del pinar. Si falta una ojota, ya sabés.' },
     { id: 'calavera', n: 'Calaverita', p: 45, lv: 6, col: '#f6a38f', d: 'Apareció en la duna. Tiene flor y mejor actitud que vos.' },
     { id: 'caipirinha', n: 'Tabla de caipirinha', p: 45, lv: 3, d: 'Limas, azúcar y una tabla que no llega entera a la noche.' },
-    { id: 'fogata', n: 'Fogatita', p: 50, lv: 3, d: 'Chiquita y contenida. Todos saben prenderla, ninguno la prende.' },
+    { id: 'fogata', n: 'Fogón', p: 50, lv: 3, d: 'Piedras en ronda y leña de la duna. Todos saben prenderlo, ninguno lo prende.' },
     { id: 'heladerita', n: 'Heladerita con sanguchitos', p: 55, lv: 3, col: '#a9d6f0', d: 'Adentro hay sanguchitos de miga y la promesa de que alcanzan.' },
     { id: 'antorchas', n: 'Antorchas de playa', p: 55, lv: 3, d: 'Ambientan, espantan mosquitos y se creen Hawái.' },
     { id: 'tulio', n: 'Tulio', sub: 'el salchicha de Pachi', p: 55, lv: 3, d: 'Mide lo que una cuadra y entra en todos lados.' },
@@ -500,6 +511,7 @@ window.DATA = (function () {
     { id: 'renu', n: 'Renu', sub: 'la perrita de Nachote', p: 55, lv: 3, d: 'Olfato de bretona: detecta un asado a tres balnearios.' },
     { id: 'leda', n: 'Leda', sub: 'la perra de Rochi', p: 55, lv: 3, d: 'Cabeza de huevo, corazón de dulce de leche.' },
     { id: 'pure', n: 'Puré', sub: 'la perra de Sofi', p: 55, lv: 3, d: 'Petisa, con orejas de antena. Se duerme en cualquier asiento de auto, de copiloto.' },
+    { id: 'luna', n: 'Luna', sub: 'la perra de Grego', p: 55, lv: 3, d: 'Color caramelo y patas cortas. Se sienta derechita y espera con modales.' },
     { id: 'kuky', n: 'Kuky', sub: 'la perra del Chino', p: 55, lv: 3, d: 'Redondita y peluda. Cruza las patas como una señora y mira todo con ojos de miel.' },
     { id: 'marihuana', n: 'Planta de marihuana', p: 60, lv: 3, d: 'Creció sola, dice. Da sombra, risas y hambre.' },
     { id: 'neoprene', n: 'Traje de neoprene', p: 60, lv: 3, col: '#a9d6f0', d: 'Entrar cuesta. Salir, más. Surfista al menos de lejos.' },
@@ -507,17 +519,18 @@ window.DATA = (function () {
     { id: 'guitarra', n: 'Guitarra criolla', p: 80, lv: 3, d: 'Cinco cuerdas sanas. Alguien va a arrancar con la de siempre.' },
     { id: 'kayak', n: 'Kayak', p: 130, lv: 4, col: '#ffe39a', d: 'Para adentro se rema con ganas. Para afuera, con arrepentimiento.' },
     { id: 'corona', n: 'Corona enterrada', p: 150, lv: 8, col: '#f7b3c6', d: 'Alguien la enterró antes que vos. Nadie reclamó el trono.' },
-    { id: 'moto', n: 'Moto de agua', p: 320, lv: 6, col: '#e8735a', d: 'Ruido, nafta y envidia. Cara, como todo lo que no necesitás.' },
+    { id: 'moto', n: 'Moto de agua', p: 320, lv: 6, z: 'orilla', col: '#e8735a', d: 'Ruido, nafta y envidia. Cara, como todo lo que no necesitás.' },
     { id: 'ps5', n: 'PS5', p: 400, lv: 6, d: 'En la playa no hay enchufe. Igual la trajiste.' },
+    { id: 'bateria', n: 'Batería', p: 380, lv: 8, d: 'Roja, con COLONIA en el parche. Los de la carpa de al lado ya se quejaron.' },
 
     // Cosas que cobran vida en Mirar el mar (27/11): juegos para la ronda y, al final, los lujos que eligió Jero.
     { id: 'balde', n: 'Balde y pala', p: 40, lv: 2, col: '#ffe39a', d: 'Para el castillo de todos en la orilla. La marea lo borra cada noche y se vuelve a empezar.' },
     { id: 'paletas', n: 'Paletas', p: 60, lv: 3, col: '#a9d6f0', d: 'Toc, toc, toc, se fue al agua. Se juega de a dos y el récord es de todos.' },
     { id: 'bengalas', n: 'Bengalas', p: 90, lv: 5, d: 'De noche tocás el cielo y explota. En las fechas especiales tiran todos.' },
-    { id: 'banana', n: 'Banana inflable', p: 220, lv: 7, d: 'La tira la moto de agua de alguien. Entran cuatro, se caen cuatro.' },
+    { id: 'banana', n: 'Banana inflable', p: 220, lv: 7, z: 'orilla', d: 'La tira la moto de agua de alguien. Entran cuatro, se caen cuatro.' },
     { id: 'catalejo', n: 'Catalejo maldito', p: 260, lv: 8, d: 'Se ve lejos. Demasiado lejos. A veces algo te mira de vuelta.' },
-    { id: 'barrilete', n: 'Barrilete', p: 300, lv: 9, col: '#f7b3c6', d: 'Vuela arriba tuyo. Con viento de verdad sube más; si hay tres, se enredan.' },
-    { id: 'avioneta', n: 'Avioneta con cartel', p: 350, lv: 9, col: '#f6a38f', d: 'Cruza el cielo con tu mensaje, como las de la costa. Si hay varias, se turnan.' },
+    { id: 'barrilete', n: 'Barrilete', p: 300, lv: 9, z: 'cielo', col: '#f7b3c6', d: 'Vuela arriba tuyo. Con viento de verdad sube más; si hay tres, se enredan.' },
+    { id: 'avioneta', n: 'Avioneta con cartel', p: 350, lv: 9, z: 'cielo', col: '#f6a38f', d: 'Cruza el cielo con tu mensaje, como las de la costa. Si hay varias, se turnan.' },
     { id: 'pelopincho', n: 'Pelopincho', p: 350, lv: 10, d: 'Cuando hace más de 28° de verdad, la colonia se mete.' },
     { id: 'parlante', n: 'Parlante con luces', p: 450, lv: 11, d: 'De noche pone luces en la arena y un bajo en la música. Se baila.' },
     { id: 'cofre', n: 'Cofre maldito', p: 500, lv: 11, d: 'Se abre una vez por día: monedas o una maldición tierna.' },
@@ -526,7 +539,7 @@ window.DATA = (function () {
     { id: 'chozita', n: 'Chozita con tablas', p: 650, lv: 13, d: 'Tu refugio en la playa. Si golpeás, contestan.' },
     { id: 'estatuas', n: 'Estatuas doradas', p: 700, lv: 13, d: 'Tus mascotas en oro, sobre pedestal. Brillan al atardecer.' },
     { id: 'faro', n: 'Faro', p: 750, lv: 14, d: 'De noche barre el mar con su luz. A veces ilumina lo que no tenía que verse.' },
-    { id: 'helicoptero', n: 'Helicóptero', p: 900, lv: 15, d: 'Cruza el cielo cada tanto y tira un paquete: el primero que lo toca se lo queda.' },
+    { id: 'helicoptero', n: 'Helicóptero', p: 900, lv: 15, z: 'cielo', d: 'Cruza el cielo cada tanto y tira un paquete: el primero que lo toca se lo queda.' },
     { id: 'isla', n: 'Isla con palmera', p: 1200, lv: 16, d: 'Tu isla en el horizonte. Nadie sabe cómo llegaste.' },
 
     // Únicas (unico: true): no se venden en el kiosco, llegan solo de regalo (cumpleaños y fechas así).
