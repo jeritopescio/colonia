@@ -579,9 +579,9 @@
   }
 
   // ---------- balance, ranking y menciones de honor ----------
-  // La tabla es la experiencia (XP): la misma del nivel y del viento a favor, así no hay dos cuentas distintas. El podio son
-  // sus 3 primeros. El domingo a la noche se cierra la semana: el lunes cobran los 3 primeros y quien más experiencia sumó
-  // en la semana (fuera del podio).
+  // La tabla es por puntos de participación (S.puntos): cada foto 3, cada reacción y cada día 1, y cada regalo según lo que
+  // cuesta (D.puntosRegalo). La experiencia es aparte: es el nivel. El podio son los 3 primeros de la tabla. El domingo a la
+  // noche se cierra la semana: el lunes cobran los 3 primeros y quien más puntos sumó en la semana (fuera del podio).
   const vez = (n) => (n === 1 ? 'una vez' : `${n} veces`);
   const tipo = (k) => (s) => s.porTipo[k] || 0;
   // [clave, título, cómo se cuenta, de dónde sale el número]
@@ -612,8 +612,8 @@
     if (cambio && location.hash.slice(1) === 'colonia') renderSiArriba();
   }).catch(() => {});
   function ranking() {
-    const filas = D.PEOPLE.map((p) => ({ id: p.id, st: S.stats(p.id), xp: S.xpOf(p.id) }));
-    filas.sort((a, b) => b.xp - a.xp || person(a.id).n.localeCompare(person(b.id).n));
+    const filas = D.PEOPLE.map((p) => ({ id: p.id, st: S.stats(p.id), pts: S.puntos(p.id).pts }));
+    filas.sort((a, b) => b.pts - a.pts || person(a.id).n.localeCompare(person(b.id).n));
     // Fuera del podio, cada persona recibe la mención donde más se destaca frente al resto (cada una se da una sola vez).
     const resto = filas.slice(3), maximo = {}, pares = [], usadas = new Set();
     MENCIONES.forEach(([k, , , v]) => { maximo[k] = Math.max(1, ...filas.map((f) => v(f.st))); });
@@ -632,23 +632,23 @@
   function balanceHTML() {
     const filas = ranking(), yo = filas.find((f) => f.id === S.me), st = yo.st, sumo = S.sumoSemana(S.me);
     const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-    const Sm = D.SEMANA, podio = filas.slice(0, 3).map((f, i) => `<button class="podio-p p${i + 1}" data-carta="${f.id}" aria-label="${i + 1}º: ${esc(person(f.id).n)}, ${f.xp} de experiencia">
-      <span class="medalla" aria-hidden="true">${['🥇', '🥈', '🥉'][i]}</span><img class="face" src="${face(f.id)}" alt=""><b>${esc(person(f.id).n)}</b><span class="small">${f.xp} XP</span><span class="small premio-sem">+${Sm.premios[i]} <span class="coin"></span></span></button>`);
+    const Sm = D.SEMANA, podio = filas.slice(0, 3).map((f, i) => `<button class="podio-p p${i + 1}" data-carta="${f.id}" aria-label="${i + 1}º: ${esc(person(f.id).n)}, ${f.pts} puntos">
+      <span class="medalla" aria-hidden="true">${['🥇', '🥈', '🥉'][i]}</span><img class="face" src="${face(f.id)}" alt=""><b>${esc(person(f.id).n)}</b><span class="small">${f.pts} pts</span><span class="small premio-sem">+${Sm.premios[i]} <span class="coin"></span></span></button>`);
     const resto = filas.slice(3).map((f, i) => `<li><span class="pos">${i + 4}</span><img class="face" src="${face(f.id)}" alt="">
-      <span><b>${esc(person(f.id).n)}</b> <span class="chip mencion" style="--c:var(--lav)">${esc(f.mencion.t)}</span><br><span class="small muted">${esc(f.mencion.d)}</span></span><span class="small pts">${f.xp} XP</span></li>`).join('');
+      <span><b>${esc(person(f.id).n)}</b> <span class="chip mencion" style="--c:var(--lav)">${esc(f.mencion.t)}</span><br><span class="small muted">${esc(f.mencion.d)}</span></span><span class="small pts">${f.pts} pts</span></li>`).join('');
     // Cómo terminó la semana pasada (desde la primera semana con premios).
     const pasada = S.lunes(SKY.arDate()) > Sm.desde ? (() => { const d = new Date(S.lunes() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 7); return d.toISOString().slice(0, 10); })() : null;
     const rp = pasada && S.resultadoSemana(pasada);
     const pasadaTxt = rp && rp.podio.length ? `<p class="small semana-pasada" style="margin:0">La semana pasada: ${rp.podio.map((id, i) => `${['🥇', '🥈', '🥉'][i]} ${esc(person(id).n)}`).join(' · ')}${rp.mejoro ? ` · 📈 ${esc(person(rp.mejoro).n)}` : ''}</p>` : '';
     return `<div class="card balance">
-      <div class="spread"><div class="eyebrow">Tu balance</div><span class="chip" style="--c:var(--butter)">${yo.xp} XP · ${filas.indexOf(yo) + 1}º de ${filas.length}</span></div>
-      <p style="margin:0">Subiste ${plural(st.fotos, 'foto', 'fotos')}, mandaste ${plural(st.reacciones, 'reacción', 'reacciones')}, hiciste ${plural(st.regalos, 'regalo', 'regalos')} y entraste ${plural(st.dias, 'día', 'días')}.</p>
-      <div class="spread"><div class="eyebrow">El podio</div>${sumo != null ? `<span class="chip" style="--c:var(--mint)">Esta semana: +${sumo} XP</span>` : ''}</div>
+      <div class="spread"><div class="eyebrow">Tu balance</div><span class="chip" style="--c:var(--butter)">${yo.pts} pts · ${filas.indexOf(yo) + 1}º de ${filas.length}</span></div>
+      <p style="margin:0">Subiste ${plural(st.fotos, 'foto', 'fotos')}, mandaste ${plural(st.reacciones, 'reacción', 'reacciones')}, hiciste ${plural(st.regalos, 'regalo', 'regalos')} (${plural(S.puntos(S.me).ptsRegalos, 'punto', 'puntos')}) y entraste ${plural(st.dias, 'día', 'días')}.</p>
+      <div class="spread"><div class="eyebrow">El podio</div><span class="chip" style="--c:var(--mint)">Esta semana: +${sumo} pts</span></div>
       <div class="podio">${[podio[1], podio[0], podio[2]].join('')}</div>
-      <p class="small" style="margin:0;text-align:center">La tabla es por experiencia, la misma de tu nivel. Se cierra el domingo a la noche: el lunes cobran los 3 primeros, y ${Sm.mejoro} <span class="coin"></span> quien más experiencia sumó en la semana (fuera del podio).</p>
+      <p class="small" style="margin:0;text-align:center">Se cierra el domingo a la noche: el lunes cobran los 3 primeros, y ${Sm.mejoro} <span class="coin"></span> quien más puntos sumó en la semana (fuera del podio).</p>
       ${pasadaTxt}
       <details class="menciones"${verMenciones ? ' open' : ''}><summary>Menciones de honor para el resto (${filas.length - 3})</summary><ul class="ranking">${resto}</ul></details>
-      <p class="small muted" style="margin:0">La experiencia sube con las fotos de misiones, los regalos (1 XP cada 2 monedas que cuestan), la racha y los desafíos del día. Se actualiza en vivo. El 8/12, cuando termine el viaje, sale el wrapped de la colonia.</p></div>`;
+      <p class="small muted" style="margin:0">Cada foto suma ${D.PUNTOS.fotos} puntos, cada reacción y cada día que entrás 1, y cada regalo 1 punto cada ${D.PUNTOS.monedasRegalo} monedas que cuesta (como mínimo ${D.PUNTOS.regalos}). La experiencia es aparte: es tu nivel. Se actualiza en vivo. El 8/12, cuando termine el viaje, sale el wrapped de la colonia.</p></div>`;
   }
 
   // ---------- fotos de la colonia y reacciones ----------
@@ -1841,7 +1841,7 @@
         const locked = it.lv > L + 1, blocked = blockedFor(it, S.me);
         return `<button class="item${locked ? ' locked' : ''}" data-i="${it.id}" ${locked ? 'aria-disabled="true"' : ''}>
           <span class="ic" style="--c:var(--paper)">${ARTE.item(it.id, it.col)}</span>
-          <span>${esc(it.n)}</span><span class="small">${locked ? 'nivel ' + it.lv : blocked ? 'ya tenés' : precioHTML(it)}</span>${para && !locked ? `<span class="small xp-regalo">+${S.gana(D.xpRegalo(S.precio(it)))} XP</span>` : ''}</button>`;
+          <span>${esc(it.n)}</span><span class="small">${locked ? 'nivel ' + it.lv : blocked ? 'ya tenés' : precioHTML(it)}</span>${para && !locked ? `<span class="small xp-regalo">+${S.gana(D.xpRegalo(S.precio(it)))} XP · +${D.puntosRegalo(it.p)} pts</span>` : ''}</button>`;
       };
       const grupo = (f) => D.SHOP.filter((x) => ARTE.has(x.id) && !x.retirado && !x.unico && f(x)).sort((a, b) => a.p - b.p).map(cell).join('');
       const bloque = (t, nota, f) => { const h = grupo(f); return h ? `<div class="card"><div class="eyebrow">${t}</div>${nota ? `<p class="small muted" style="margin:0">${nota}</p>` : ''}<div class="shop">${h}</div></div>` : ''; };
@@ -1877,7 +1877,7 @@
           <div class="art-big">${ARTE.item(it.id, it.col)}</div><h2>${esc(it.n)}</h2>
           ${it.sub ? `<p class="muted" style="margin:-6px 0 0">${esc(it.sub)}</p>` : ''}
           ${it.d ? `<p class="desc">${esc(it.d)}</p>` : ''}
-          <div class="row" style="justify-content:center"><span class="chip" style="--c:var(--butter)">${precioHTML(it)}</span><span class="chip" style="--c:var(--mint)">+${S.gana(D.xpRegalo(pr))} XP si lo regalás</span></div>
+          <div class="row" style="justify-content:center"><span class="chip" style="--c:var(--butter)">${precioHTML(it)}</span><span class="chip" style="--c:var(--mint)">+${S.gana(D.xpRegalo(pr))} XP y +${D.puntosRegalo(it.p)} pts si lo regalás</span></div>
           ${acciones !== null ? acciones : `${mineBlocked ? `<p class="small muted" style="margin:0">Ya tenés ${it.id === 'carpa' ? 'la carpa' : 'tu refugio'}. Se lo podés regalar a alguien.</p>` : ''}
           ${can ? `<div class="row" style="justify-content:center">${mineBlocked ? '' : '<button class="btn" id="forMe" data-mudo style="--c:var(--mint)">Para mí</button>'}<button class="btn" id="gift" style="--c:var(--rose)">Regalar</button></div>
             <div id="giftTo" hidden><p class="small muted" style="margin:0 0 8px">¿A quién?</p><div class="faces" style="grid-template-columns:repeat(4,1fr)">${others.map((p) => `<button class="pick" data-to="${p.id}" data-mudo><img class="face" src="${face(p.id)}" alt="" style="width:52px;height:52px"><span class="small">${esc(p.n)}</span></button>`).join('')}</div></div>`
@@ -2055,7 +2055,7 @@
         ${fila('Cada misión nueva con foto', 10)}
         ${fila(`Cada reacción que te ponen (hasta ${D.REAC_PAGA.tope} por día)`, D.REAC_PAGA.c)}
         ${fila('El podio de la tabla, cada lunes', `${Sm.premios[2]} a ${Sm.premios[0]}`)}
-        ${fila('Quien más experiencia sumó en la semana (fuera del podio)', Sm.mejoro)}
+        ${fila('Quien más puntos sumó en la semana (fuera del podio)', Sm.mejoro)}
         ${fila('Ser la primera persona de la mañana', D.ACH.matutino.c)}
         ${fila('Entrar de madrugada', D.ACH.noctambulo.c)}
         ${fila('Completar una serie del álbum', D.ACH.serie.c)}
@@ -2101,7 +2101,7 @@
     const bonos = S.bonos(), cosas = bonos.filter((b) => b.item && shopItem(b.item));
     const sem = S.cobrarSemana();
     const got = S.dailyCheck().concat(bonos.filter((b) => b.c));
-    if (sem && sem.c) got.push({ t: sem.puesto >= 0 ? `Cerraste la semana ${sem.puesto + 1}º en la tabla 🏆` : 'Fuiste quien más experiencia sumó en la semana 📈', c: sem.c });
+    if (sem && sem.c) got.push({ t: sem.puesto >= 0 ? `Cerraste la semana ${sem.puesto + 1}º en la tabla 🏆` : 'Fuiste quien más puntos sumó en la semana 📈', c: sem.c });
     got.forEach((a, i) => setTimeout(() => toast(`<span class="chip" style="--c:var(--butter)">+${a.c} <span class="coin"></span></span><span>${esc(a.t)}</span>`), i * 700));
     if (cosas.length) setTimeout(() => souvenir(cosas[0]), 900);
     if (got.length) { SONIDO.monedas(got.reduce((n, a) => n + a.c, 0)); setTimeout(render, got.length * 700); }

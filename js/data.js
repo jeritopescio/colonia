@@ -399,12 +399,14 @@ window.DATA = (function () {
   const REAC_PAGA = { c: 1, tope: 20 };
   // Cuántas veces se puede cambiar la foto de una misión (al cambiarla, las reacciones se vuelven a poner).
   const CAMBIOS_FOTO = 3;
-  // Viento a favor: la mitad de abajo de la tabla (por experiencia) gana el doble de monedas y de experiencia.
+  // Viento a favor: la mitad de abajo de la tabla (por puntos) gana el doble de monedas y de experiencia.
   const VIENTO = { x: 2 };
-  // Puntos de participación (ya no son la tabla: la tabla es la experiencia). Quedan para calcular quién más sumó en la
-  // primera semana, que no tenía la experiencia anotada: cada foto 3, cada regalo 2, cada reacción y cada día que entraste 1.
-  const PUNTOS = { fotos: 3, regalos: 2, reacciones: 1, dias: 1 };
-  // La semana: se cierra el domingo a la noche; el lunes cobran los 3 primeros de la tabla (experiencia) y quien más sumó en la semana.
+  // Puntos de participación: la tabla y el podio de Colonia. Cada foto 3, cada reacción y cada día que entraste 1, y cada
+  // regalo según lo que cuesta: 1 punto cada 25 monedas, como mínimo 2 (un helicóptero de 900, 36). La experiencia es aparte
+  // (el nivel): regalar da 1 XP cada 2 monedas, que en la tabla pesaba tanto que ganaba quien más gastaba, no quien más participaba.
+  const PUNTOS = { fotos: 3, regalos: 2, monedasRegalo: 25, reacciones: 1, dias: 1 };
+  const puntosRegalo = (p) => Math.max(PUNTOS.regalos, Math.round((p || 0) / PUNTOS.monedasRegalo));
+  // La semana: se cierra el domingo a la noche; el lunes cobran los 3 primeros de la tabla (puntos) y quien más sumó en la semana.
   const SEMANA = { desde: '2026-11-23', premios: [100, 60, 40], mejoro: 50 };
   // Martes de liquidación: el kiosco (y los lotes) al 30% menos. Lo que se compra rebajado se vende al 80% de lo que se pagó.
   const MARTES = { dia: 2, rebaja: 0.3 };
@@ -597,5 +599,5 @@ window.DATA = (function () {
   // Fotos subidas durante la beta (persona, misión, fecha). Las de misiones secretas no van acá.
   const VESTIGIOS = [['rochi', 'dia-2026-11-17', '17/11'], ['nico', 'dia-2026-11-17', '17/11'], ['nico', 'flor', '18/11'],
     ['jero', 'dia-2026-11-18', '18/11'], ['rochi', 'selfie-nueva', '18/11'], ['viqui', 'dia-2026-11-18', '18/11']];
-  return { CAMBIOS_FOTO, SUELDO, REAC_PAGA, VIENTO, PUNTOS, SEMANA, MARTES, DESAFIOS, precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
+  return { CAMBIOS_FOTO, SUELDO, REAC_PAGA, VIENTO, PUNTOS, puntosRegalo, SEMANA, MARTES, DESAFIOS, precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
 })();

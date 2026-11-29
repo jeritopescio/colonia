@@ -263,12 +263,19 @@ window.STORE = (function () {
   addEventListener('online', () => { if (client) { pull().then(emit).catch(() => {}); uploadPending(); } });
 
   const others = () => s.cache.players;
-  // Viento a favor: si estás en la mitad de abajo de la tabla (por experiencia), todo lo que ganás vale doble.
+  // Viento a favor: si estás en la mitad de abajo de la tabla (por puntos), todo lo que ganás vale doble. Se recalcula
+  // cada pocos segundos (se pregunta muchas veces seguidas, por ejemplo al dibujar el kiosco).
+  let vientoMemo = { t: 0, v: 1, me: null };
   function viento() {
     if (!s.me) return 1;
-    const arriba = D.PEOPLE.filter((p) => p.id !== s.me && api.xpOf(p.id) > s.xp).length;
-    return arriba >= Math.ceil(D.PEOPLE.length / 2) ? D.VIENTO.x : 1;
+    if (vientoMemo.me === s.me && Date.now() - vientoMemo.t < 3000) return vientoMemo.v;
+    const mios = api.puntos(s.me).pts;
+    const arriba = D.PEOPLE.filter((p) => p.id !== s.me && api.puntos(p.id).pts > mios).length;
+    vientoMemo = { t: Date.now(), v: arriba >= Math.ceil(D.PEOPLE.length / 2) ? D.VIENTO.x : 1, me: s.me };
+    return vientoMemo.v;
   }
+  // Los puntos que da un regalo, según lo que cuesta lo que se regaló.
+  const ptsRegalo = (id) => { const it = D.SHOP.find((x) => x.id === id) || D.SHOP.find((x) => x.id === D.ALIAS[id]); return D.puntosRegalo(it && it.p); };
   const gana = (n, m) => Math.round(n * (m || viento()));
   // ---------- desafíos del día ----------
   // Los de un día salen de la fecha (los mismos para todos). Lo que llevás hoy va en ach.desafios = { d, p, v, ok }:
@@ -576,15 +583,17 @@ window.STORE = (function () {
     },
     // ---------- la semana ----------
     lunes(dia) { return lunesDe(dia || window.SKY.arDate()); },
-    // Los puntos de participación de pid (fotos, regalos, reacciones y días que entró). Son unos solos: la tabla, el podio y
-    // los premios del lunes usan estos. Con "hasta" (un día), solo lo que pasó antes de ese día: así se sabe cómo quedó la
-    // tabla al cerrar una semana y cuánto sumó cada uno en ella.
+    // Los puntos de participación de pid (fotos, regalos según lo que cuestan, reacciones y días que entró). Son unos solos:
+    // la tabla, el podio, el viento a favor y los premios del lunes usan estos. Con "hasta" (un día), solo lo que pasó antes
+    // de ese día: así se sabe cómo quedó la tabla al cerrar una semana y cuánto sumó cada uno en ella.
     puntos(pid, hasta) {
       const P = D.PUNTOS, st = api.stats(pid);
       let { fotos, regalos, reacciones, dias } = st;
+      const antesDe = (d) => !hasta || (!!d && d < hasta);
+      let ptsRegalos = live ? s.cache.regalos.filter((g) => g.de === pid && antesDe(arDia(g.creado))).reduce((t, g) => t + ptsRegalo(g.item), 0) : regalos * P.regalos;
       if (hasta && !live && pid !== s.me) {
         const r = 0.6 + seeded(pid + hasta)() * 0.4; // demo: un poco menos que ahora
-        [fotos, regalos, reacciones, dias] = [fotos, regalos, reacciones, dias].map((n) => Math.round(n * r));
+        [fotos, regalos, reacciones, dias, ptsRegalos] = [fotos, regalos, reacciones, dias, ptsRegalos].map((n) => Math.round(n * r));
       } else if (hasta) {
         const antes = (d) => !!d && d < hasta;
         const figs = live ? s.cache.figs.filter((x) => x.jugador === pid) : [];
@@ -597,32 +606,15 @@ window.STORE = (function () {
         const days = pid === s.me ? s.days : (((s.cache.players[pid] || {}).datos || {}).days || []);
         dias = days.filter(antes).length;
       }
-      return { fotos, regalos, reacciones, dias, pts: fotos * P.fotos + regalos * P.regalos + reacciones * P.reacciones + dias * P.dias };
+      return { fotos, regalos, ptsRegalos, reacciones, dias, pts: fotos * P.fotos + ptsRegalos + reacciones * P.reacciones + dias * P.dias };
     },
-    // La tabla de Colonia es la experiencia (la misma del nivel y del viento a favor). Para saber cómo quedó al cerrar cada
-    // semana, cada uno anota su experiencia la primera vez que entra en la semana (ach.xpSemana:<lunes>). La experiencia
-    // solo cambia en el celu de cada uno, usando la app: si alguien todavía no entró desde ese lunes, tiene la misma que entonces.
-    anotarSemana() {
-      if (!s.me) return;
-      const lunes = lunesDe(window.SKY.arDate()), k = 'xpSemana:' + lunes;
-      if (lunes <= D.SEMANA.desde) return; // la primera semana ya había empezado: anotarla ahora daría mal lo que sumó cada uno
-      if (s.ach[k] == null) { s.ach[k] = s.xp; save(); pushMe(); }
-    },
-    // La experiencia de pid al arrancar el lunes dado (null si no se sabe).
-    xpAlLunes(pid, lunes) {
-      const v = api.achDe(pid)['xpSemana:' + lunes];
-      if (v != null) return +v;
-      const days = pid === s.me ? s.days : live ? (((s.cache.players[pid] || {}).datos || {}).days || []) : [];
-      return days.some((d) => d >= lunes) ? null : api.xpOf(pid);
-    },
-    // Cuánta experiencia sumó pid desde el lunes (null si no se sabe: la primera semana nadie la tenía anotada).
+    ptsRegalo(id) { return ptsRegalo(id); },
+    // Cuántos puntos sumó pid desde el lunes.
     sumoSemana(pid, lunes) {
-      const x = api.xpAlLunes(pid, lunes || lunesDe(window.SKY.arDate()));
-      return x == null ? null : Math.max(0, api.xpOf(pid) - x);
+      return Math.max(0, api.puntos(pid).pts - api.puntos(pid, lunes || lunesDe(window.SKY.arDate())).pts);
     },
-    // Cómo terminó una semana: los 3 primeros de la tabla (por experiencia) al cerrarla el domingo a la noche, y quien más
-    // experiencia sumó en ella fuera del podio. El primero que lo calcula lo anota (ach.semanaRes:<lunes>) y todos usan ese,
-    // así nadie ve otro resultado.
+    // Cómo terminó una semana: los 3 primeros de la tabla al cerrarla (el domingo a la noche) y quien más puntos sumó en
+    // ella fuera del podio. El primero que lo calcula lo anota (ach.semanaRes:<lunes>) y todos usan ese, así nadie ve otro resultado.
     resultadoSemana(lunes) {
       const k = 'semanaRes:' + lunes;
       for (const p of D.PEOPLE) {
@@ -630,12 +622,8 @@ window.STORE = (function () {
         if (v) { const [a, b] = String(v).split('|'); return { podio: a ? a.split(',') : [], mejoro: b || null }; }
       }
       const cierre = diaMenos(lunes, -7), nombre = (id) => (D.PEOPLE.find((p) => p.id === id) || {}).n || id;
-      const filas = D.PEOPLE.map((p) => {
-        const fin = api.xpAlLunes(p.id, cierre), ini = api.xpAlLunes(p.id, lunes);
-        return { id: p.id, pts: fin == null ? api.xpOf(p.id) : fin, sumo: fin == null || ini == null ? null : fin - ini };
-      }).sort((a, b) => b.pts - a.pts || nombre(a.id).localeCompare(nombre(b.id)));
-      // Si a alguien le falta lo anotado (la primera semana, nadie lo tenía), lo que sumó sale de su participación de la semana.
-      if (filas.some((f) => f.sumo == null)) filas.forEach((f) => { f.sumo = api.puntos(f.id, cierre).pts - api.puntos(f.id, lunes).pts; });
+      const filas = D.PEOPLE.map((p) => { const pts = api.puntos(p.id, cierre).pts; return { id: p.id, pts, sumo: pts - api.puntos(p.id, lunes).pts }; })
+        .sort((a, b) => b.pts - a.pts || nombre(a.id).localeCompare(nombre(b.id)));
       const podio = filas.filter((f) => f.pts > 0).slice(0, 3).map((f) => f.id);
       const m = filas.filter((f) => !podio.includes(f.id) && f.sumo > 0).sort((a, b) => b.sumo - a.sumo)[0];
       const res = { podio, mejoro: m ? m.id : null };
@@ -645,7 +633,6 @@ window.STORE = (function () {
     // El lunes (o el primer día que entres en la semana), lo que ganaste en la semana que pasó.
     cobrarSemana() {
       if (!s.me) return null;
-      api.anotarSemana();
       const pasada = diaMenos(lunesDe(window.SKY.arDate()), 7);
       if (pasada < D.SEMANA.desde || s.ach['semana:' + pasada]) return null;
       const res = api.resultadoSemana(pasada), puesto = res.podio.indexOf(s.me), mejoro = res.mejoro === s.me;
