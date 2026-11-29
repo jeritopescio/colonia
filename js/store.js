@@ -599,8 +599,30 @@ window.STORE = (function () {
       }
       return { fotos, regalos, reacciones, dias, pts: fotos * P.fotos + regalos * P.regalos + reacciones * P.reacciones + dias * P.dias };
     },
-    // Cómo terminó una semana: los 3 primeros de la tabla al cerrarla (el domingo a la noche) y quien más puntos sumó en
-    // ella fuera del podio. El primero que lo calcula lo anota (ach.semanaRes:<lunes>) y todos usan ese, así nadie ve otro resultado.
+    // La tabla de Colonia es la experiencia (la misma del nivel y del viento a favor). Para saber cómo quedó al cerrar cada
+    // semana, cada uno anota su experiencia la primera vez que entra en la semana (ach.xpSemana:<lunes>). La experiencia
+    // solo cambia en el celu de cada uno, usando la app: si alguien todavía no entró desde ese lunes, tiene la misma que entonces.
+    anotarSemana() {
+      if (!s.me) return;
+      const lunes = lunesDe(window.SKY.arDate()), k = 'xpSemana:' + lunes;
+      if (lunes <= D.SEMANA.desde) return; // la primera semana ya había empezado: anotarla ahora daría mal lo que sumó cada uno
+      if (s.ach[k] == null) { s.ach[k] = s.xp; save(); pushMe(); }
+    },
+    // La experiencia de pid al arrancar el lunes dado (null si no se sabe).
+    xpAlLunes(pid, lunes) {
+      const v = api.achDe(pid)['xpSemana:' + lunes];
+      if (v != null) return +v;
+      const days = pid === s.me ? s.days : live ? (((s.cache.players[pid] || {}).datos || {}).days || []) : [];
+      return days.some((d) => d >= lunes) ? null : api.xpOf(pid);
+    },
+    // Cuánta experiencia sumó pid desde el lunes (null si no se sabe: la primera semana nadie la tenía anotada).
+    sumoSemana(pid, lunes) {
+      const x = api.xpAlLunes(pid, lunes || lunesDe(window.SKY.arDate()));
+      return x == null ? null : Math.max(0, api.xpOf(pid) - x);
+    },
+    // Cómo terminó una semana: los 3 primeros de la tabla (por experiencia) al cerrarla el domingo a la noche, y quien más
+    // experiencia sumó en ella fuera del podio. El primero que lo calcula lo anota (ach.semanaRes:<lunes>) y todos usan ese,
+    // así nadie ve otro resultado.
     resultadoSemana(lunes) {
       const k = 'semanaRes:' + lunes;
       for (const p of D.PEOPLE) {
@@ -608,10 +630,14 @@ window.STORE = (function () {
         if (v) { const [a, b] = String(v).split('|'); return { podio: a ? a.split(',') : [], mejoro: b || null }; }
       }
       const cierre = diaMenos(lunes, -7), nombre = (id) => (D.PEOPLE.find((p) => p.id === id) || {}).n || id;
-      const filas = D.PEOPLE.map((p) => ({ id: p.id, pts: api.puntos(p.id, cierre).pts, antes: api.puntos(p.id, lunes).pts }))
-        .sort((a, b) => b.pts - a.pts || nombre(a.id).localeCompare(nombre(b.id)));
+      const filas = D.PEOPLE.map((p) => {
+        const fin = api.xpAlLunes(p.id, cierre), ini = api.xpAlLunes(p.id, lunes);
+        return { id: p.id, pts: fin == null ? api.xpOf(p.id) : fin, sumo: fin == null || ini == null ? null : fin - ini };
+      }).sort((a, b) => b.pts - a.pts || nombre(a.id).localeCompare(nombre(b.id)));
+      // Si a alguien le falta lo anotado (la primera semana, nadie lo tenía), lo que sumó sale de su participación de la semana.
+      if (filas.some((f) => f.sumo == null)) filas.forEach((f) => { f.sumo = api.puntos(f.id, cierre).pts - api.puntos(f.id, lunes).pts; });
       const podio = filas.filter((f) => f.pts > 0).slice(0, 3).map((f) => f.id);
-      const m = filas.filter((f) => !podio.includes(f.id) && f.pts > f.antes).sort((a, b) => (b.pts - b.antes) - (a.pts - a.antes))[0];
+      const m = filas.filter((f) => !podio.includes(f.id) && f.sumo > 0).sort((a, b) => b.sumo - a.sumo)[0];
       const res = { podio, mejoro: m ? m.id : null };
       if (s.me && live && podio.length) { s.ach[k] = podio.join(',') + '|' + (res.mejoro || ''); save(); pushMe(); }
       return res;
@@ -619,6 +645,7 @@ window.STORE = (function () {
     // El lunes (o el primer día que entres en la semana), lo que ganaste en la semana que pasó.
     cobrarSemana() {
       if (!s.me) return null;
+      api.anotarSemana();
       const pasada = diaMenos(lunesDe(window.SKY.arDate()), 7);
       if (pasada < D.SEMANA.desde || s.ach['semana:' + pasada]) return null;
       const res = api.resultadoSemana(pasada), puesto = res.podio.indexOf(s.me), mejoro = res.mejoro === s.me;
