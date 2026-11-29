@@ -684,14 +684,19 @@ body.fantasma #sky .varada { filter: brightness(.42); }
 .altar.pintado .mundo::before { top: 0; background: var(--fondo, url(../img/altar/fondo.webp?v=2)) top center / 100% auto no-repeat, #f5dfc2; }
 /* Con lotes, abajo del dibujo la arena sigue (arena-*.webp: el final del dibujo espejado). El dibujo mide 99,31% del alto de
    una pantalla del altarcito (4:5 contra 928:1152); se arranca un pelito antes para que no quede una raya. */
-.altar.pintado .arena-lote { position: absolute; left: 0; right: 0; top: calc(99.31% / var(--v, 1) - 2px); bottom: 0; background: var(--arena) top center / 100% auto repeat-y; pointer-events: none; }
-[data-sky-dark="1"] .altar.pintado .arena-lote { background: linear-gradient(#8089c4, #8089c4), var(--arena) top center / 100% auto repeat-y; background-blend-mode: multiply; }
+/* Arranca 6px antes y se funde con el dibujo en esos 6px (la tira empieza justo donde termina el dibujo): así no queda
+   una raya en la unión, que con el tinte de noche se veía clara. */
+.altar.pintado .arena-lote { position: absolute; left: 0; right: 0; top: calc(99.31% / var(--v, 1) - 6px); bottom: 0; background: var(--arena) center 6px / 100% auto repeat-y; pointer-events: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 6px); mask-image: linear-gradient(transparent, #000 6px); }
+/* De noche, el mismo tinte que el dibujo de arriba (que también se mezcla con el color de arena de abajo): si no, la
+   extensión queda más lila que la playa. */
+[data-sky-dark="1"] .altar.pintado .arena-lote { background: linear-gradient(#8089c4, #8089c4), var(--arena) center 6px / 100% auto repeat-y, #f5dfc2; background-blend-mode: multiply; }
 .altar.pintado .mundo::after { display: none; }
 [data-sky-dark="1"] .altar.pintado .mundo::before { background: linear-gradient(#8089c4, #8089c4), var(--fondo, url(../img/altar/fondo.webp?v=2)) top center / 100% auto no-repeat, #f5dfc2; background-blend-mode: multiply; }
 /* Con lotes la playa es más ancha que el cuadro: alejada, arriba sigue el cielo y abajo la arena (los colores del borde del dibujo). */
 .altar.ancho { background: linear-gradient(var(--sky-top) 50%, var(--sand) 50%); }
 .altar.pintado.ancho { background: linear-gradient(#c6e7f1 50%, #f5dfc2 50%); }
-[data-sky-dark="1"] .altar.pintado.ancho { background: linear-gradient(#637cb9 50%, #7b7895 50%); }
+[data-sky-dark="1"] .altar.pintado.ancho { background: linear-gradient(#5f6c8d 50%, #77696f 50%); }
 .altar.ancho .mundo { right: auto; }
 .altar .vacio { position: absolute; left: 50%; top: 74%; transform: translate(-50%, -50%); text-align: center; background: rgba(255, 250, 241, .85); border: 2px dashed var(--soft); border-radius: 14px; padding: 6px 12px; z-index: 50; width: max-content; }
 .bolsa { display: flex; gap: 8px; flex-wrap: wrap; }
