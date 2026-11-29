@@ -401,9 +401,9 @@ window.DATA = (function () {
   const CAMBIOS_FOTO = 3;
   // Viento a favor: la mitad de abajo de la tabla (por experiencia) gana el doble de monedas y de experiencia.
   const VIENTO = { x: 2 };
-  // Puntos de participación (el podio de Colonia): cada foto 3, cada regalo 2, cada reacción y cada día que entraste 1.
+  // Puntos de participación (la tabla y el podio de Colonia): cada foto 3, cada regalo 2, cada reacción y cada día que entraste 1.
   const PUNTOS = { fotos: 3, regalos: 2, reacciones: 1, dias: 1 };
-  // La semana: el podio cuenta de lunes a domingo; el lunes cobran los 3 primeros de la semana que pasó y el que más mejoró.
+  // La semana: se cierra el domingo a la noche; el lunes cobran los 3 primeros de la tabla y quien más puntos sumó en la semana.
   const SEMANA = { desde: '2026-11-23', premios: [100, 60, 40], mejoro: 50 };
   // Martes de liquidación: el kiosco (y los lotes) al 30% menos. Lo que se compra rebajado se vende al 80% de lo que se pagó.
   const MARTES = { dia: 2, rebaja: 0.3 };

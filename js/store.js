@@ -576,36 +576,39 @@ window.STORE = (function () {
     },
     // ---------- la semana ----------
     lunes(dia) { return lunesDe(dia || window.SKY.arDate()); },
-    // Los puntos de participación de pid en la semana que arranca el lunes dado (fotos, regalos y reacciones por su fecha).
-    puntosSemana(pid, lunes) {
-      const hasta = diaMenos(lunes, -7), en = (d) => d >= lunes && d < hasta, P = D.PUNTOS;
-      let fotos, regalos, reacciones, dias;
-      if (!live && pid !== s.me) {
-        const st = api.stats(pid), r = seeded(pid + lunes)();
-        [fotos, regalos, reacciones, dias] = [Math.round(st.fotos * r), Math.round(st.regalos * r), Math.round(st.reacciones * r), Math.min(7, st.dias)];
-      } else {
+    // Los puntos de participación de pid (fotos, regalos, reacciones y días que entró). Son unos solos: la tabla, el podio y
+    // los premios del lunes usan estos. Con "hasta" (un día), solo lo que pasó antes de ese día: así se sabe cómo quedó la
+    // tabla al cerrar una semana y cuánto sumó cada uno en ella.
+    puntos(pid, hasta) {
+      const P = D.PUNTOS, st = api.stats(pid);
+      let { fotos, regalos, reacciones, dias } = st;
+      if (hasta && !live && pid !== s.me) {
+        const r = 0.6 + seeded(pid + hasta)() * 0.4; // demo: un poco menos que ahora
+        [fotos, regalos, reacciones, dias] = [fotos, regalos, reacciones, dias].map((n) => Math.round(n * r));
+      } else if (hasta) {
+        const antes = (d) => !!d && d < hasta;
         const figs = live ? s.cache.figs.filter((x) => x.jugador === pid) : [];
-        fotos = figs.filter((x) => en(arDia(x.creada)) && !api.desaprobada(pid, x.mision)).length;
-        if (pid === s.me && en(window.SKY.arDate())) fotos += Object.entries(s.photos).filter(([m, u]) => String(u).startsWith('data:') && !figs.some((x) => x.mision === m)).length;
-        regalos = live ? s.cache.regalos.filter((g) => g.de === pid && en(arDia(g.creado))).length : 0;
+        fotos = figs.filter((x) => antes(arDia(x.creada)) && !api.desaprobada(pid, x.mision)).length;
+        if (pid === s.me && antes(window.SKY.arDate())) fotos += Object.entries(s.photos).filter(([m, u]) => String(u).startsWith('data:') && !figs.some((x) => x.mision === m)).length;
+        regalos = live ? s.cache.regalos.filter((g) => g.de === pid && antes(arDia(g.creado))).length : 0;
         const rt = reacTDe(pid);
-        // Las reacciones de antes del 27/11 no tienen fecha: cuentan para la semana en que se subió la foto (no pueden ser de antes).
-        reacciones = Object.keys(reacDe(pid)).filter((f) => en(rt[f] ? arDia(rt[f]) : arDia(creadaDe(...f.split('/'))))).length;
+        // Las reacciones de antes del 27/11 no tienen fecha: cuentan desde que se subió la foto (no pueden ser de antes).
+        reacciones = Object.keys(reacDe(pid)).filter((f) => antes(rt[f] ? arDia(rt[f]) : arDia(creadaDe(...f.split('/'))) || arDia(REAC_VIEJA))).length;
         const days = pid === s.me ? s.days : (((s.cache.players[pid] || {}).datos || {}).days || []);
-        dias = days.filter(en).length;
+        dias = days.filter(antes).length;
       }
       return { fotos, regalos, reacciones, dias, pts: fotos * P.fotos + regalos * P.regalos + reacciones * P.reacciones + dias * P.dias };
     },
-    // Cómo terminó una semana: los 3 primeros y el que más mejoró (fuera del podio). El primero que lo calcula lo anota
-    // (ach.semanaRes:<lunes>) y todos usan ese, así nadie ve otro resultado.
+    // Cómo terminó una semana: los 3 primeros de la tabla al cerrarla (el domingo a la noche) y quien más puntos sumó en
+    // ella fuera del podio. El primero que lo calcula lo anota (ach.semanaRes:<lunes>) y todos usan ese, así nadie ve otro resultado.
     resultadoSemana(lunes) {
       const k = 'semanaRes:' + lunes;
       for (const p of D.PEOPLE) {
         const v = api.achDe(p.id)[k];
         if (v) { const [a, b] = String(v).split('|'); return { podio: a ? a.split(',') : [], mejoro: b || null }; }
       }
-      const antes = diaMenos(lunes, 7), nombre = (id) => (D.PEOPLE.find((p) => p.id === id) || {}).n || id;
-      const filas = D.PEOPLE.map((p) => ({ id: p.id, pts: api.puntosSemana(p.id, lunes).pts, antes: api.puntosSemana(p.id, antes).pts }))
+      const cierre = diaMenos(lunes, -7), nombre = (id) => (D.PEOPLE.find((p) => p.id === id) || {}).n || id;
+      const filas = D.PEOPLE.map((p) => ({ id: p.id, pts: api.puntos(p.id, cierre).pts, antes: api.puntos(p.id, lunes).pts }))
         .sort((a, b) => b.pts - a.pts || nombre(a.id).localeCompare(nombre(b.id)));
       const podio = filas.filter((f) => f.pts > 0).slice(0, 3).map((f) => f.id);
       const m = filas.filter((f) => !podio.includes(f.id) && f.pts > f.antes).sort((a, b) => (b.pts - b.antes) - (a.pts - a.antes))[0];

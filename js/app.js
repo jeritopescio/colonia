@@ -579,7 +579,9 @@
   }
 
   // ---------- balance, ranking y menciones de honor ----------
-  // Puntos: cada foto 3, cada regalo 2, cada reacción y cada día que entraste 1. El podio cuenta los de la semana (de lunes a domingo).
+  // Puntos: cada foto 3, cada regalo 2, cada reacción y cada día que entraste 1. Son unos solos: la tabla es la misma todo el
+  // tiempo y el podio son sus 3 primeros. El domingo a la noche se cierra la semana: el lunes cobran los 3 primeros y quien
+  // más puntos sumó en la semana (fuera del podio).
   const PUNTOS = D.PUNTOS;
   const vez = (n) => (n === 1 ? 'una vez' : `${n} veces`);
   const tipo = (k) => (s) => s.porTipo[k] || 0;
@@ -612,10 +614,8 @@
   }).catch(() => {});
   function ranking() {
     const lunes = S.lunes();
-    const filas = D.PEOPLE.map((p) => { const st = S.stats(p.id); return { id: p.id, st, sem: S.puntosSemana(p.id, lunes).pts, pts: Object.entries(PUNTOS).reduce((t, [k, v]) => t + st[k] * v, 0) }; });
-    const total = filas.slice().sort((a, b) => b.pts - a.pts || person(a.id).n.localeCompare(person(b.id).n));
-    filas.forEach((f) => { f.puestoTotal = total.indexOf(f) + 1; });
-    filas.sort((a, b) => b.sem - a.sem || b.pts - a.pts || person(a.id).n.localeCompare(person(b.id).n));
+    const filas = D.PEOPLE.map((p) => { const st = S.stats(p.id), pts = S.puntos(p.id).pts; return { id: p.id, st, pts, sumo: Math.max(0, pts - S.puntos(p.id, lunes).pts) }; });
+    filas.sort((a, b) => b.pts - a.pts || person(a.id).n.localeCompare(person(b.id).n));
     // Fuera del podio, cada persona recibe la mención donde más se destaca frente al resto (cada una se da una sola vez).
     const resto = filas.slice(3), maximo = {}, pares = [], usadas = new Set();
     MENCIONES.forEach(([k, , , v]) => { maximo[k] = Math.max(1, ...filas.map((f) => v(f.st))); });
@@ -634,20 +634,20 @@
   function balanceHTML() {
     const filas = ranking(), yo = filas.find((f) => f.id === S.me), st = yo.st;
     const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
-    const Sm = D.SEMANA, podio = filas.slice(0, 3).map((f, i) => `<button class="podio-p p${i + 1}" data-carta="${f.id}" aria-label="${i + 1}º de la semana: ${esc(person(f.id).n)}, ${f.sem} puntos">
-      <span class="medalla" aria-hidden="true">${['🥇', '🥈', '🥉'][i]}</span><img class="face" src="${face(f.id)}" alt=""><b>${esc(person(f.id).n)}</b><span class="small">${f.sem} pts</span><span class="small premio-sem">+${Sm.premios[i]} <span class="coin"></span></span></button>`);
+    const Sm = D.SEMANA, podio = filas.slice(0, 3).map((f, i) => `<button class="podio-p p${i + 1}" data-carta="${f.id}" aria-label="${i + 1}º: ${esc(person(f.id).n)}, ${f.pts} puntos">
+      <span class="medalla" aria-hidden="true">${['🥇', '🥈', '🥉'][i]}</span><img class="face" src="${face(f.id)}" alt=""><b>${esc(person(f.id).n)}</b><span class="small">${f.pts} pts</span><span class="small premio-sem">+${Sm.premios[i]} <span class="coin"></span></span></button>`);
     const resto = filas.slice(3).map((f, i) => `<li><span class="pos">${i + 4}</span><img class="face" src="${face(f.id)}" alt="">
-      <span><b>${esc(person(f.id).n)}</b> <span class="chip mencion" style="--c:var(--lav)">${esc(f.mencion.t)}</span><br><span class="small muted">${esc(f.mencion.d)}</span></span><span class="small pts">${f.sem}</span></li>`).join('');
+      <span><b>${esc(person(f.id).n)}</b> <span class="chip mencion" style="--c:var(--lav)">${esc(f.mencion.t)}</span><br><span class="small muted">${esc(f.mencion.d)}</span></span><span class="small pts">${f.pts}</span></li>`).join('');
     // Cómo terminó la semana pasada (desde la primera semana con premios).
     const pasada = S.lunes(SKY.arDate()) > Sm.desde ? (() => { const d = new Date(S.lunes() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 7); return d.toISOString().slice(0, 10); })() : null;
     const rp = pasada && S.resultadoSemana(pasada);
     const pasadaTxt = rp && rp.podio.length ? `<p class="small semana-pasada" style="margin:0">La semana pasada: ${rp.podio.map((id, i) => `${['🥇', '🥈', '🥉'][i]} ${esc(person(id).n)}`).join(' · ')}${rp.mejoro ? ` · 📈 ${esc(person(rp.mejoro).n)}` : ''}</p>` : '';
     return `<div class="card balance">
-      <div class="spread"><div class="eyebrow">Tu balance</div><span class="chip" style="--c:var(--butter)">${yo.pts} pts en total · ${yo.puestoTotal}º de ${filas.length}</span></div>
+      <div class="spread"><div class="eyebrow">Tu balance</div><span class="chip" style="--c:var(--butter)">${yo.pts} pts · ${filas.indexOf(yo) + 1}º de ${filas.length}</span></div>
       <p style="margin:0">Subiste ${plural(st.fotos, 'foto', 'fotos')}, mandaste ${plural(st.reacciones, 'reacción', 'reacciones')}, hiciste ${plural(st.regalos, 'regalo', 'regalos')} y entraste ${plural(st.dias, 'día', 'días')}.</p>
-      <div class="spread"><div class="eyebrow">El podio de la semana</div><span class="chip" style="--c:var(--mint)">Vos: ${yo.sem} pts · ${filas.indexOf(yo) + 1}º</span></div>
+      <div class="spread"><div class="eyebrow">El podio</div><span class="chip" style="--c:var(--mint)">Esta semana sumaste ${yo.sumo}</span></div>
       <div class="podio">${[podio[1], podio[0], podio[2]].join('')}</div>
-      <p class="small" style="margin:0;text-align:center">Cuenta solo lo de esta semana (desde el lunes) y se cierra el domingo a la noche. El lunes cobran los 3 primeros y ${Sm.mejoro} <span class="coin"></span> el que más mejoró.</p>
+      <p class="small" style="margin:0;text-align:center">Es la misma tabla de siempre. Se cierra el domingo a la noche: el lunes cobran los 3 primeros, y ${Sm.mejoro} <span class="coin"></span> quien más puntos sumó en la semana (fuera del podio).</p>
       ${pasadaTxt}
       <details class="menciones"${verMenciones ? ' open' : ''}><summary>Menciones de honor para el resto (${filas.length - 3})</summary><ul class="ranking">${resto}</ul></details>
       <p class="small muted" style="margin:0">Cada foto suma 3 puntos, cada regalo 2, y cada reacción y cada día que entrás, 1. Se actualiza en vivo. El 8/12, cuando termine el viaje, sale el wrapped de la colonia.</p></div>`;
@@ -2056,8 +2056,8 @@
         ${fila('Desafíos del día, 3 por día', `${Ds.facil.c} a ${Ds.dificil.c}`)}
         ${fila('Cada misión nueva con foto', 10)}
         ${fila(`Cada reacción que te ponen (hasta ${D.REAC_PAGA.tope} por día)`, D.REAC_PAGA.c)}
-        ${fila('El podio de la semana, el lunes', `${Sm.premios[2]} a ${Sm.premios[0]}`)}
-        ${fila('El que más mejoró en la semana', Sm.mejoro)}
+        ${fila('El podio de la tabla, cada lunes', `${Sm.premios[2]} a ${Sm.premios[0]}`)}
+        ${fila('Quien más puntos sumó en la semana (fuera del podio)', Sm.mejoro)}
         ${fila('Ser la primera persona de la mañana', D.ACH.matutino.c)}
         ${fila('Entrar de madrugada', D.ACH.noctambulo.c)}
         ${fila('Completar una serie del álbum', D.ACH.serie.c)}
@@ -2103,7 +2103,7 @@
     const bonos = S.bonos(), cosas = bonos.filter((b) => b.item && shopItem(b.item));
     const sem = S.cobrarSemana();
     const got = S.dailyCheck().concat(bonos.filter((b) => b.c));
-    if (sem && sem.c) got.push({ t: sem.puesto >= 0 ? `Saliste ${sem.puesto + 1}º en el podio de la semana 🏆` : 'Fuiste quien más mejoró en la semana 📈', c: sem.c });
+    if (sem && sem.c) got.push({ t: sem.puesto >= 0 ? `Cerraste la semana ${sem.puesto + 1}º en la tabla 🏆` : 'Fuiste quien más puntos sumó en la semana 📈', c: sem.c });
     got.forEach((a, i) => setTimeout(() => toast(`<span class="chip" style="--c:var(--butter)">+${a.c} <span class="coin"></span></span><span>${esc(a.t)}</span>`), i * 700));
     if (cosas.length) setTimeout(() => souvenir(cosas[0]), 900);
     if (got.length) { SONIDO.monedas(got.reduce((n, a) => n + a.c, 0)); setTimeout(render, got.length * 700); }
@@ -2635,7 +2635,7 @@
     seVaFantasma(true);
     terminaSolo();
     clearTimeout(mimosT); mimosT = null;
-    pelotas.forEach((b) => cancelAnimationFrame(b.raf)); pelotas.clear();
+    pelotas.forEach((b) => { cancelAnimationFrame(b.raf); clearTimeout(b.cartel); }); pelotas.clear();
     if (rally) { cancelAnimationFrame(rally.raf); rally = null; }
     bananeros.clear(); bananaLider = null;
     INICIO.guitarra(false); INICIO.fiesta(false); document.body.classList.remove('fiesta');
@@ -2795,7 +2795,7 @@
     if (m.t === 'pala') { paladasVivas[m.de] = Math.max(paladasVivas[m.de] || 0, m.n); revisarCastillo(document.getElementById('sky'), duenioDe('balde'), 165 * PX_CM); return; }
     if (m.t === 'paleta') { golpePaleta(m.n, m.de, m.a, m.t0, m.dur); return; }
     if (m.t === 'banana') { bananaDeOtro(m.de, m.si); return; }
-    if (m.t === 'pelota') { toqueDeOtro(m.de, m.n); return; }
+    if (m.t === 'pelota') { toqueDeOtro(m.de, m); return; }
     if (m.t === 'pelea') { adoptarPelea(m.pi, m.vm, m.nv, m.pe, m.ga); return; }
     if (m.t === 'golpes') { golpesDe(m.de, m.pi, m.vm, m.n); return; }
     if (m.t === 'hundido') { if (fantasma && fantasma.inicio && Math.abs(m.pi - fantasma.inicio) <= 30000) hundir(); return; }
@@ -3197,83 +3197,142 @@
   }
 
   // Las pelotas: cada uno juega con la suya (la de vóley o la de fútbol; con las dos, la de vóley), al lado de su personita.
-  // Tocarla la tira para arriba y hay que volver a tocarla cuando baja, antes de que toque la arena: cada toque suma uno al
-  // jueguito. Solo la toca su dueño; los demás ven los toques. Si aparece el Holandés, quedan en la arena y no se tocan.
+  // Es un jueguito de verdad: tocarla la tira para arriba y cae con gravedad; si le pegás de costado, se va para el otro
+  // lado. Hay que volver a tocarla cuando ya bajó cerca de la arena, antes de que pique: cada toque suma uno. Mientras sube
+  // (o si todavía está alta) no se toca, y apretar sin parar no sirve (cada toque de más la deja sin tocar un ratito). Cuantos más toques, más rápido cae
+  // y más se desvía. Si pica, se corta el jueguito, rebota hasta quedarse quieta y al rato vuelve rodando a los pies de su
+  // dueño. Solo la toca su dueño; los demás ven los toques. Si aparece el Holandés, se corta y queda en la arena sin tocarse.
   // El récord es de toda la colonia (cuentas pases.max).
-  const pelotas = new Map(); // pid → { el, id, pid, n, t0, cae, x, y, raf, desde, yoToque }
-  const VUELO = 1500;
+  const pelotas = new Map(); // pid → { el, id, pid, n, x, y, vx, vy, suelo, vuela, quieta, raf, t, bloqueo, yoToque }
+  // g: gravedad (px/s² en una pantalla de 800 de alto) · alto: cuánto sube sobre la arena · radio: dónde vale el toque ·
+  // cerca: hasta dónde un toque cuenta como "a la pelota" · bloqueo: ms sin poder tocarla después de un toque que no valió ·
+  // zona: hasta qué altura (parte de "alto") vale tocarla mientras baja · tarde: cuánto se le perdona al dedo (ms).
+  const PELOTA = { g: 740, alto: 125, radio: 30, cerca: 90, patada: 130, rebote: 0.5, bloqueo: 320, zona: 0.6, tarde: 130 };
+  let avisosPelota = 0;
+  const escalaMar = () => { const s = document.getElementById('sky'); return s ? Math.max(0.6, Math.min(1.4, s.clientHeight / 800)) : 1; };
+  const anchoMar = () => { const s = document.getElementById('sky'); return s ? s.clientWidth : innerWidth; };
+  const gravedad = (b) => PELOTA.g * escalaMar() * (1 + Math.min(b.n, 25) * 0.03);
   function revisarPelota(hay) {
     const sky = document.getElementById('sky');
     if (!sky) return;
     const quieren = new Map();
     if (hay) escena.forEach((p, pid) => { const id = tieneCosa(pid, 'voley') ? 'voley' : tieneCosa(pid, 'futbol') ? 'futbol' : null; if (id && !p.agua) quieren.set(pid, id); });
-    pelotas.forEach((b, pid) => { if (quieren.get(pid) !== b.id) { cancelAnimationFrame(b.raf); b.el.remove(); pelotas.delete(pid); } });
+    pelotas.forEach((b, pid) => { if (quieren.get(pid) !== b.id) { cancelAnimationFrame(b.raf); clearTimeout(b.cartel); b.el.remove(); pelotas.delete(pid); } });
     quieren.forEach((id, pid) => {
       let b = pelotas.get(pid);
       if (!b) {
         const el = document.createElement('div');
-        el.className = 'pelota-mar cayo' + (pid === yoEnElMar() ? ' mia' : ''); el.dataset.pid = pid;
+        el.className = 'pelota-mar' + (pid === yoEnElMar() ? ' mia' : ''); el.dataset.pid = pid;
         el.innerHTML = `<span class="bola">${ARTE.item(id)}</span><b class="cuenta"></b>`;
         sky.appendChild(el);
-        b = { el, id, pid, n: 0, t0: 0, cae: true, raf: 0 };
+        b = { el, id, pid, n: 0, vx: 0, vy: 0, vuela: false, quieta: 0, raf: 0, bloqueo: 0 };
         pelotas.set(pid, b);
+        const [x, y] = pies(pid); ubicarPelota(b, x, y);
       }
-      if (fantasma && !b.cae) caePelota(b, false); // con el Holandés, a la arena
-      if (b.cae) quietaEn(b);
+      if (fantasma && b.n) terminar(b, false); // con el Holandés se corta el jueguito y la pelota cae a la arena
+      if (!b.vuela && Date.now() - b.quieta > 2500) vuelveRodando(b);
     });
   }
   const pies = (pid) => { const p = escena.get(pid), r = p && p.el.getBoundingClientRect(), s = document.getElementById('sky').getBoundingClientRect(); return r ? [r.left + r.width / 2 - s.left + 9, r.bottom - s.top - 2] : [innerWidth / 2, innerHeight * 0.78]; };
   function ubicarPelota(b, x, y) {
     b.x = x; b.y = y;
     b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    (b.rastro || (b.rastro = [])).push([performance.now(), x, y]);
+    if (b.rastro.length > 14) b.rastro.shift();
   }
-  function quietaEn(b) { const [x, y] = pies(b.pid); ubicarPelota(b, x, y); }
+  // Quieta un rato lejos de su dueño: vuelve rodando a sus pies (y lo sigue si se mueve).
+  function vuelveRodando(b) {
+    const [x, y] = pies(b.pid);
+    if (Math.abs(x - b.x) + Math.abs(y - b.y) < 2) return;
+    b.el.classList.add('rueda'); ubicarPelota(b, x, y);
+  }
   function tocarPelota(x, y) {
     const b = pelotas.get(yoEnElMar());
     if (!b) return false;
-    const s = document.getElementById('sky').getBoundingClientRect(), dx = x - s.left - b.x, dy = y - s.top - b.y;
-    if (dx * dx + dy * dy > 36 * 36) return false;
+    const s = document.getElementById('sky').getBoundingClientRect(), tx = x - s.left, ty = y - s.top, dx = tx - b.x, dy = ty - b.y, d2 = dx * dx + dy * dy;
+    if (d2 > PELOTA.cerca * PELOTA.cerca) return false;
     if (fantasma) return true; // con el Holandés no se juega
-    const k = b.cae ? 1 : (Date.now() - b.t0) / VUELO;
-    if (!b.cae && k < 0.45) return true; // todavía sube: hay que esperar que baje
+    const ahora = Date.now(), t = performance.now(), u = escalaMar(), r2 = PELOTA.radio * PELOTA.radio;
+    // El dedo siempre llega un poco tarde: vale si cae sobre donde estuvo la pelota hace un instante.
+    const sobre = d2 <= r2 || (b.rastro || []).some(([tt, px, py]) => t - tt <= PELOTA.tarde && (tx - px) * (tx - px) + (ty - py) * (ty - py) <= r2);
+    // Vale si está quieta en la arena, o bajando y ya cerca de la arena (como un jueguito con los pies), si el dedo cae
+    // sobre la pelota y si no venías apretando de más.
+    const abajo = !b.vuela || (b.vy > 0 && b.suelo - b.y <= PELOTA.alto * u * PELOTA.zona);
+    if (ahora < b.bloqueo || !sobre || !abajo) {
+      b.bloqueo = ahora + PELOTA.bloqueo;
+      // Las primeras veces, una ayudita: se toca cuando baja.
+      if (sobre && !abajo && b.n <= 1 && avisosPelota < 3) {
+        avisosPelota++;
+        const c = b.el.querySelector('.cuenta');
+        c.textContent = '¡cuando baja!'; clearTimeout(b.cartel); b.cartel = setTimeout(() => { if (b.n <= 1) c.textContent = ''; }, 1200);
+      }
+      return true;
+    }
     b.yoToque = true;
-    toque(b, b.cae ? 1 : b.n + 1);
-    S.enviarMar({ t: 'pelota', n: b.n });
+    patear(b, b.n + 1, (b.x - tx) / PELOTA.radio);
+    S.enviarMar({ t: 'pelota', n: b.n, x: +(b.x / anchoMar()).toFixed(4), h: Math.round((b.suelo - b.y) / u), vx: Math.round(b.vx / u), vy: Math.round(b.vy / u) });
     return true;
   }
-  // Un toque: la pelota sube desde donde está y vuelve a bajar a los pies de su dueño.
-  function toque(b, n) {
-    b.n = n; b.t0 = Date.now(); b.cae = false; b.desde = [b.x, b.y];
-    b.el.classList.remove('cayo'); b.el.classList.add('vuela');
-    b.el.querySelector('.cuenta').textContent = n > 1 ? n : '';
+  // Un toque: la tira para arriba (hasta PELOTA.alto sobre la arena) y, según dónde le pegaste, para un costado.
+  function patear(b, n, lado) {
+    const u = escalaMar();
+    if (!b.vuela) b.suelo = pies(b.pid)[1];
+    b.n = n;
+    const h = Math.max(0, b.suelo - b.y), sube = Math.max(PELOTA.alto * u - h, PELOTA.alto * u * 0.45);
+    b.vy = -Math.sqrt(2 * gravedad(b) * sube);
+    const desvio = (Math.random() * 2 - 1) * Math.min(n, 20) * 3; // cuantos más toques, más se desvía
+    b.vx = b.vx * 0.2 + (Math.max(-1, Math.min(1, lado)) * PELOTA.patada + desvio) * u;
+    lanzar(b);
+  }
+  function lanzar(b) {
+    b.vuela = true; b.t = performance.now();
+    b.el.classList.remove('rueda'); b.el.classList.add('vuela');
+    clearTimeout(b.cartel);
+    b.el.querySelector('.cuenta').textContent = b.n > 1 ? b.n : '';
     INICIO.golpe();
-    if (!b.raf) b.raf = requestAnimationFrame(() => volarPelota(b));
+    if (!b.raf) b.raf = requestAnimationFrame(() => moverPelota(b));
   }
-  // Lo que manda el dueño: en los demás celus su pelota hace el mismo toque.
-  function toqueDeOtro(pid, n) { const b = pelotas.get(pid); if (b && !fantasma && n > 0) toque(b, n); }
-  function volarPelota(b) {
+  // Lo que manda el dueño (dónde estaba y cómo salió): en los demás celus su pelota hace el mismo toque.
+  function toqueDeOtro(pid, m) {
+    const b = pelotas.get(pid);
+    if (!b || fantasma || !(m.n > 0)) return;
+    if (m.x == null) { patear(b, m.n, 0); return; } // de una versión vieja de la app
+    const u = escalaMar();
+    if (!b.vuela) b.suelo = pies(pid)[1];
+    b.n = m.n; b.vx = m.vx * u; b.vy = m.vy * u;
+    ubicarPelota(b, m.x * anchoMar(), b.suelo - m.h * u);
+    lanzar(b);
+  }
+  function moverPelota(b) {
     b.raf = 0;
-    if (pelotas.get(b.pid) !== b || b.cae) return;
-    const k = (Date.now() - b.t0) / VUELO, [x0, y0] = b.desde, [x1, y1] = pies(b.pid);
-    if (k < 1) {
-      const alto = 90 + Math.min(5, b.n) * 6;
-      ubicarPelota(b, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - alto * 4 * k * (1 - k));
-      b.raf = requestAnimationFrame(() => volarPelota(b));
-      return;
+    if (pelotas.get(b.pid) !== b || !b.vuela) return;
+    const ahora = performance.now(), dt = Math.min(0.05, (ahora - b.t) / 1000), u = escalaMar(), W = anchoMar();
+    b.t = ahora;
+    b.vy += gravedad(b) * dt;
+    let x = b.x + b.vx * dt, y = b.y + b.vy * dt;
+    if (x < 8) { x = 8; b.vx = Math.abs(b.vx) * 0.6; } else if (x > W - 8) { x = W - 8; b.vx = -Math.abs(b.vx) * 0.6; }
+    if (y < 16) { y = 16; b.vy = Math.abs(b.vy) * 0.3; }
+    if (y >= b.suelo && b.vy > 0) { // picó en la arena
+      y = b.suelo;
+      if (b.n) terminar(b, true);
+      b.vy = -b.vy * PELOTA.rebote; b.vx *= 0.6;
+      if (Math.abs(b.vy) < 70 * u) {
+        ubicarPelota(b, x, y);
+        b.vuela = false; b.vx = 0; b.vy = 0; b.quieta = Date.now(); b.el.classList.remove('vuela');
+        return;
+      }
     }
-    if (k < 1.1) { ubicarPelota(b, x1, y1); b.raf = requestAnimationFrame(() => volarPelota(b)); return; } // un ratito para tocarla justo
-    caePelota(b, true);
+    ubicarPelota(b, x, y);
+    b.raf = requestAnimationFrame(() => moverPelota(b));
   }
-  function caePelota(b, contar) {
-    cancelAnimationFrame(b.raf); b.raf = 0;
+  // Se cortó el jueguito: muestra cuántos toques hizo (y el récord de la colonia).
+  function terminar(b, contar) {
     const n = b.n, c = b.el.querySelector('.cuenta');
-    b.cae = true; b.el.classList.remove('vuela'); b.el.classList.add('cayo');
-    quietaEn(b);
     if (contar && n > 1) {
       if (b.yoToque) S.record('pases.max', n);
       const rec = Math.max(S.maxDeTodos('pases.max'), n);
       c.textContent = `${n} toques · récord ${rec}`;
-      setTimeout(() => { if (b.cae) c.textContent = ''; }, 3000);
+      clearTimeout(b.cartel); b.cartel = setTimeout(() => { if (!b.n) c.textContent = ''; }, 3000);
     } else c.textContent = '';
     b.n = 0; b.yoToque = false;
   }

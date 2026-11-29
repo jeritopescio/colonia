@@ -529,13 +529,14 @@ body.fantasma #sky .antorcha-mar .art, body.fantasma #sky .heladerita-mar .art {
 #sky .personita .guitarra-mano { position: absolute; left: 50%; bottom: 16%; width: 150%; transform: translateX(-25%) rotate(-38deg); pointer-events: none; z-index: 2; }
 #sky .personita .guitarra-mano .art { display: block; width: 100%; height: auto; aspect-ratio: var(--ar); }
 #sky .pelota-mar { position: absolute; left: 0; top: 0; z-index: 400; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; pointer-events: none; }
-#sky .pelota-mar.cayo { transition: transform .9s linear; }
+#sky .pelota-mar.rueda { transition: transform 1.1s ease-out; }
+#sky .pelota-mar.rueda .bola { animation: gira-pelota .7s linear 2; }
 #sky .pelota-mar .bola { display: block; width: 100%; height: 100%; }
 #sky .pelota-mar.vuela .bola { animation: gira-pelota .6s linear infinite; }
 @keyframes gira-pelota { to { transform: rotate(360deg); } }
 #sky .pelota-mar .art { display: block; width: 100%; height: 100%; }
 #sky .pelota-mar .cuenta { position: absolute; left: 50%; bottom: 120%; transform: translateX(-50%); white-space: nowrap; font-family: var(--display); font-size: .78rem; color: #fff; text-shadow: 0 0 3px #43365a, 0 1px 2px #43365a; }
-#sky .pelota-mar.cayo .cuenta { font-size: .72rem; }
+#sky .pelota-mar:not(.vuela) .cuenta { font-size: .72rem; }
 [data-sky-dark="1"] #sky .pelota-mar .bola { filter: brightness(.7); }
 /* La moto, el kayak o la tabla varada en la orilla cuando no está en el agua. */
 #sky .varada { position: absolute; transform: translate(-50%, -100%); pointer-events: none; }
