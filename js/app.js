@@ -828,8 +828,51 @@
     const t = document.createElement('div');
     t.className = 'toast';
     t.innerHTML = `<div class="card">${html}</div>`;
+    mostrarAviso(t, ms);
+  }
+  // Los avisos de arriba se van solos, o antes si los deslizás hacia arriba (con los que tenga encima). Mientras los tenés
+  // agarrados no se van. Un toque sin deslizar sigue funcionando (por ejemplo, el link de la Hora Colonia).
+  function mostrarAviso(t, ms) {
+    let reloj = 0, hasta = 0, y0 = null, dy = 0, t0 = 0, dedo = null, movio = false, yendo = false;
+    const irse = (resto) => { clearTimeout(reloj); hasta = Date.now() + resto; reloj = setTimeout(() => t.remove(), resto); };
+    const mover = (d) => { t.style.transform = d ? `translateY(${d.toFixed(1)}px)` : ''; t.style.opacity = d < 0 ? Math.max(0.25, 1 + d / 160).toFixed(2) : ''; };
+    const arriba = () => { const l = []; for (let n = t.previousElementSibling; n; n = n.previousElementSibling) if (n.classList.contains('toast')) l.push(n); return l; };
+    const echar = (el) => {
+      el.style.animation = 'none'; el.style.pointerEvents = 'none';
+      el.style.transition = 'transform .2s ease-in, opacity .2s ease-in';
+      el.style.transform = `translateY(-${Math.round(el.getBoundingClientRect().bottom + 20)}px)`; el.style.opacity = '0';
+      setTimeout(() => el.remove(), 210);
+    };
+    const alMover = (e) => {
+      if (e.pointerId !== dedo) return;
+      dy = e.clientY - y0;
+      if (!movio && Math.abs(dy) < 6) return;
+      movio = true;
+      mover(dy < 0 ? dy : Math.min(10, dy * 0.2)); // para abajo apenas cede: se van para arriba
+    };
+    const fin = (e) => {
+      if (dedo == null || e.pointerId !== dedo) return;
+      if (e.type === 'pointerup') dy = e.clientY - y0;
+      const veloz = dy < -12 && -dy / Math.max(1, e.timeStamp - t0) > 0.45;
+      dedo = null;
+      removeEventListener('pointermove', alMover); removeEventListener('pointerup', fin); removeEventListener('pointercancel', fin);
+      if (e.type === 'pointerup' && (dy < -34 || veloz)) { yendo = true; clearTimeout(reloj); [t, ...arriba()].forEach(echar); return; }
+      t.style.transition = 'transform .18s ease-out, opacity .18s ease-out'; mover(0);
+      irse(Math.max(1600, hasta - Date.now()));
+    };
+    t.addEventListener('pointerdown', (e) => {
+      if (yendo || dedo != null || (e.pointerType === 'mouse' && e.button)) return;
+      dedo = e.pointerId; y0 = e.clientY; t0 = e.timeStamp; dy = 0; movio = false;
+      clearTimeout(reloj); t.style.animation = 'none'; t.style.transition = 'none';
+      // en toda la pantalla: con el mouse, un movimiento rápido se sale del aviso
+      addEventListener('pointermove', alMover); addEventListener('pointerup', fin); addEventListener('pointercancel', fin);
+    });
+    // si se deslizó, soltarlo no cuenta como toque (no abre el link que tenga adentro)
+    t.addEventListener('click', (e) => { if (movio) { e.preventDefault(); e.stopPropagation(); movio = false; } }, true);
+    // deslizar un aviso no actualiza la página ni la mueve
+    ['touchstart', 'touchmove'].forEach((n) => t.addEventListener(n, (e) => e.stopPropagation(), { passive: true }));
     $('#toasts').appendChild(t);
-    setTimeout(() => t.remove(), ms);
+    irse(ms);
   }
   function sheet(html, onMount, firme) {
     const bg = document.createElement('div');
@@ -952,9 +995,8 @@
     t.className = 'toast';
     t.innerHTML = `<div class="card xp-toast"><div class="spread"><b>${esc(titulo)}</b><span class="chip" style="--c:var(--mint)">+${res.xp} XP</span></div>
       ${barraXp(res.antes)}<span class="small muted xp-falta">${esc(faltaXp(res.antes, true))}</span></div>`;
-    $('#toasts').appendChild(t);
+    mostrarAviso(t, res.levelUp == null ? 4200 : 5200);
     animarXp(t, res.despues, res.levelUp);
-    setTimeout(() => t.remove(), res.levelUp == null ? 4200 : 5200);
   }
   // Borde dorado en la foto de quien lleva 5 días seguidos o más (lo ven todos). Se marca cada vez que aparece una cara.
   let dorados = new Set();

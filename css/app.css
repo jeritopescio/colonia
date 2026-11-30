@@ -1108,7 +1108,8 @@ details.hechas summary { cursor: pointer; color: var(--b-soft); margin-bottom: 6
 .pop { animation: pop .45s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes pop { from { transform: scale(.6) rotate(-10deg); opacity: 0; } }
 #toasts { position: fixed; z-index: 30; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); display: grid; gap: 8px; width: min(420px, calc(100% - 32px)); pointer-events: none; }
-.toast { pointer-events: auto; animation: pop .4s cubic-bezier(.3, 1.6, .5, 1); }
+.toast { pointer-events: auto; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; animation: pop .4s cubic-bezier(.3, 1.6, .5, 1); }
+.toast img { -webkit-user-drag: none; }
 .toast .card { grid-template-columns: auto 1fr; align-items: center; padding: 10px 14px; }
 .toast .card.xp-toast { grid-template-columns: 1fr; gap: 6px; }
 .toast .xp-toast b { font-family: var(--display); font-weight: 600; }
