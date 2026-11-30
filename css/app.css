@@ -145,6 +145,7 @@ body.quieto .cover > * { opacity: 0; pointer-events: none; }
 .botella-mirar .ai { position: relative; height: 100%; }
 .pista-mar { position: absolute; left: 50%; top: calc(74px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); text-align: center; padding: 5px 12px; border-radius: 99px; background: color-mix(in srgb, var(--paper) 55%, transparent); color: var(--ink); font-size: .85rem; pointer-events: none; animation: pop .5s ease-out .8s both; transition: opacity 1.2s; }
 .pista-mar.fuera { opacity: 0; }
+.pista-mar.pista-echado { top: calc(118px + env(safe-area-inset-top, 0px)); border-radius: 16px; animation-delay: 0s; }
 .botella-vuela { position: fixed; left: 0; top: 0; z-index: 17; width: 30px; margin: -15px 0 0 -15px; pointer-events: none; }
 .botella-vuela .ai { height: auto; aspect-ratio: var(--ar); }
 .tirar-botella { display: grid; gap: 12px; text-align: center; }
@@ -902,6 +903,14 @@ span.reac { cursor: default; }
 .cara-linea { position: relative; padding: 0; border: 0; background: none; cursor: pointer; width: 38px; height: 38px; }
 .cara-linea .face { width: 100%; height: 100%; border-width: 2px; }
 .cara-linea i { position: absolute; right: 0; bottom: 0; width: 11px; height: 11px; border-radius: 50%; background: #7fd6a4; border: 2px solid var(--ink); }
+
+/* quién está mirando el mar (en Hoy y en la portada): un botón que te lleva */
+#enMar:empty { display: none; }
+.en-mar { font: inherit; color: var(--ink); cursor: pointer; text-align: left; background: color-mix(in srgb, var(--celeste) 45%, var(--card)); }
+.en-mar .cara-linea { cursor: inherit; width: 34px; height: 34px; }
+.en-mar .ir { font-family: var(--display); font-weight: 600; padding: 1px 10px; border-radius: 99px; background: var(--ink); color: var(--paper); }
+.cover #enMar { display: grid; justify-items: center; }
+.cover .en-mar { justify-self: center; }
 
 /* ---------- hallazgos: botella y galleta ---------- */
 .altar .hallazgo { cursor: pointer; outline-offset: 4px; }

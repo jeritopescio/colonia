@@ -586,8 +586,31 @@
   // Misiones de la costa: se destraban cuando ya estamos allá. Si alguien ya la hizo, le queda hecha.
   const ahoraAR = () => SKY.arNow().toISOString().slice(0, 16);
   const enCosta = () => ahoraAR() >= D.COSTA;
-  const trabada = (m) => !!m.costa && !enCosta() && !S.photo(m.id);
+  const trabada = (m) => ((!!m.costa && !enCosta()) || (!!m.desde && SKY.arDate() < m.desde)) && !S.photo(m.id);
   const CUANDO_COSTA = 'Se destraba en la costa, el viernes 4 a las 16 h';
+  const cuandoSeAbre = (m) => (m.costa ? `${CUANDO_COSTA}, cuando ya estemos todos allá` : `Se abre el ${fechaCorta(m.desde)}`);
+  // Las misiones fijas, con la consigna de cada persona (quienes juegan a distancia tienen la suya en algunas).
+  const consigna = (m, pid) => { const p = person(pid); return m.tl && p && !p.trip ? m.tl : m.t; };
+  const misiones = () => D.MISSIONS.map((m) => (m.tl ? Object.assign({}, m, { t: consigna(m, S.me) }) : m));
+  // La cuenta regresiva: las que se abren el 1, el 2 y el 3/12. Salen también en Hoy, y un aviso por día cuando llegan.
+  const previas = () => misiones().filter((m) => m.s === 'cuenta' && !trabada(m));
+  function previaHTML() {
+    const hoy = SKY.arDate();
+    if (!S.me || hoy > '2026-12-05') return '';
+    const ms = previas(), faltan = ms.filter((m) => !S.photo(m.id));
+    if (!ms.length) return '';
+    const mas = D.MISSIONS.filter((m) => m.s === 'cuenta' && hoy < m.desde).length;
+    if (!faltan.length && !mas) return '';
+    return `<div class="card"><div class="spread"><div class="eyebrow">Cuenta regresiva</div><span class="chip">${ms.length - faltan.length} de ${ms.length}</span></div>
+      ${faltan.length ? `<div class="list">${faltan.map((m) => mRow(m)).join('')}</div>` : '<p class="small" style="margin:0">Hiciste todas las de hoy.</p>'}
+      ${mas ? `<p class="small muted" style="margin:0">${mas === 1 ? 'Queda 1 por abrirse' : `Quedan ${mas} por abrirse`}: mañana llegan más.</p>` : ''}</div>`;
+  }
+  function avisarPrevia() {
+    const hoy = SKY.arDate(), n = D.MISSIONS.filter((m) => m.desde === hoy && !S.photo(m.id)).length;
+    if (!S.me || !n || S.visto('aviso:cuenta:' + hoy)) return;
+    S.marcar('aviso:cuenta:' + hoy);
+    toast(`<span style="font-size:1.5rem">🧳</span><span><b>Cuenta regresiva:</b> llegaron ${n} misiones nuevas. Están en Hoy y en tu álbum.</span>`, 5000);
+  }
   // Hasta entonces no se muestran; cuando se destraban, un aviso una sola vez.
   function avisarCosta() {
     if (!S.me || !enCosta() || SKY.arDate() > SKY.TRIP.to || S.visto('aviso:costa')) return;
@@ -636,7 +659,8 @@
   function tituloFoto(mid, pid) {
     if (mid.startsWith('ruta-')) { const p = R.paradas.find((x) => 'ruta-' + x.id === mid); return p ? p.t : 'La ruta'; }
     if (mid === D.DUO.id) return D.DUO.t;
-    const d = mid.slice(4), quien = pid && person(pid);
+    const d = mid.slice(4), quien = pid && person(pid), fija = quien && D.MISSIONS.find((m) => m.id === mid && m.tl);
+    if (fija) return consigna(fija, pid);
     if (mid.startsWith('dia-') && quien) return (D.DAILY_PROPIA[pid] || {})[d] || (!quien.trip && D.DAILY_LEJOS[d]) || misionDe(mid);
     return misionDe(mid);
   }
@@ -711,7 +735,7 @@
       <p class="small" style="margin:0;text-align:center">Se cierra el domingo a la noche: el lunes cobran los 3 primeros, y ${Sm.mejoro} <span class="coin"></span> quien más puntos sumó en la semana (fuera del podio).</p>
       ${pasadaTxt}
       <details class="menciones"${verMenciones ? ' open' : ''}><summary>Menciones de honor para el resto (${filas.length - 3})</summary><ul class="ranking">${resto}</ul></details>
-      <p class="small muted" style="margin:0">Cada foto suma ${D.PUNTOS.fotos} puntos, cada reacción y cada día que entrás 1, y cada regalo 1 punto cada ${D.PUNTOS.monedasRegalo} monedas que cuesta (como mínimo ${D.PUNTOS.regalos}). La experiencia es aparte: es tu nivel. Se actualiza en vivo. El 8/12, cuando termine el viaje, sale el wrapped de la colonia.</p></div>`;
+      <p class="small muted" style="margin:0">Cada foto suma ${D.PUNTOS.fotos} puntos, cada reacción y cada día que entrás 1, y cada regalo 1 punto cada ${D.PUNTOS.monedasRegalo} monedas que cuesta (como mínimo ${D.PUNTOS.regalos}; de cada día cuentan tus ${D.PUNTOS.porDia} mejores). La experiencia es aparte: es tu nivel. Se actualiza en vivo. El 8/12, cuando termine el viaje, sale el wrapped de la colonia.</p></div>`;
   }
 
   // ---------- fotos de la colonia y reacciones ----------
@@ -722,7 +746,7 @@
     const d = new Date(t - 3 * 36e5), hh = String(d.getUTCHours()).padStart(2, '0'), mm = String(d.getUTCMinutes()).padStart(2, '0');
     return `${d.getUTCDate()}/${d.getUTCMonth() + 1} · ${hh}:${mm}`;
   };
-  // Con 4 cruces rojas la foto queda desaprobada: una cruz grande encima (y no suma hasta que se cambie).
+  // Con 4 cruces rojas más que ✅ la foto queda desaprobada: una cruz grande encima (y no suma hasta que se cambie o junte ✅).
   const marcaDesap = (pid, mid) => (S.desaprobada(pid, mid) ? '<span class="desap" role="img" aria-label="Foto desaprobada">❌</span>' : '');
   // Los botones de reacción de una foto y quiénes pusieron cada una. En tus fotos no reaccionás: ves cuántas te pusieron.
   function reacsHTML(key) {
@@ -735,7 +759,7 @@
     const quienes = REAC.filter(([id]) => rs[id]).map(([id, e]) => `<span class="reac-quien"><span aria-hidden="true">${e}</span><span class="mini-caras">${rs[id].map((p) => `<img class="face" src="${face(p)}" alt="${esc(person(p).n)}" title="${esc(person(p).n)}">`).join('')}</span></span>`).join('');
     const desap = S.desaprobada(...key.split('/'));
     return `<div class="reacs">${botones || '<span class="small muted">Todavía sin reacciones.</span>'}</div>${quienes ? `<div class="reac-quienes">${quienes}</div>` : ''}
-      ${desap ? `<p class="small desap-nota">${mia ? `Tu foto quedó desaprobada: ${S.cruces} cruces rojas. No suma hasta que la cambies.` : `Desaprobada: ${S.cruces} o más cruces rojas.`}</p>` : ''}`;
+      ${desap ? `<p class="small desap-nota">${mia ? `Tu foto quedó desaprobada: tiene ${S.cruces} o más ❌ por encima de las ✅. No suma hasta que la cambies o junte más ✅.` : `Desaprobada: ${S.cruces} o más ❌ por encima de las ✅. Cada ✅ anula una ❌.`}</p>` : ''}`;
   }
   function postHTML(f) {
     const key = f.pid + '/' + f.mision;
@@ -813,7 +837,7 @@
       <li><span>Racha: 2.º día seguido entrando</span><b>+${D.RACHA.xp[2]}</b></li><li><span>3.er día</span><b>+${D.RACHA.xp[3]}</b></li><li><span>4.º día</span><b>+${D.RACHA.xp[4]}</b></li>
       <li><span>5.º día en adelante, y tu foto con borde dorado</span><b>+${D.RACHA.xp[5]}</b></li>
       <li><span>Desafíos del día</span><b>+${D.DESAFIOS.facil.xp} a +${D.DESAFIOS.dificil.xp}</b></li></ul>
-    <p>Reaccionar y comprar para vos no dan experiencia. Si un día no entrás, la racha vuelve a empezar. Si vas en la mitad de abajo de la tabla, tenés viento a favor: todo vale el doble.</p></div>`;
+    <p>Reaccionar y comprar para vos no dan experiencia. Si un día no entrás, la racha vuelve a empezar. Los tres últimos de la tabla tienen viento a favor y todo les vale el doble; los cuatro que siguen, una vez y media.</p></div>`;
   // Racha: cómo va y qué trae mañana.
   const rachaTexto = (pid) => {
     const n = S.rachaDe(pid), vos = pid === S.me, sig = D.RACHA.xp[Math.min(n + 1, 5)];
@@ -1450,35 +1474,36 @@
   }
 
   // ---------- pantallas ----------
+  const vientoTxt = (v) => (v >= 2 ? 'el doble' : 'una vez y media');
   function top() {
-    const st = SKY.state(), L = level(S.xp);
+    const st = SKY.state(), L = level(S.xp), vto = S.viento();
     return `<header class="top"><button class="yo" data-carta aria-label="Ver mi tarjeta"><img class="face" src="${face(S.me)}" alt="">
       <span class="who"><b>${esc(person(S.me).n)}</b><span class="on-sky-soft small">${esc(L.n)} · nivel ${L.i + 1}</span><span class="xp-mini" aria-hidden="true"><i style="width:${Math.round(L.pct * 100)}%"></i></span></span></button>
-      <button class="chip" data-monedas style="--c:var(--butter)" aria-label="${S.coins} monedas${S.viento() > 1 ? ', con viento a favor (ganás el doble)' : ''}: cómo conseguir más">${S.coins} <span class="coin"></span>${S.viento() > 1 ? '<span class="x2" aria-hidden="true">×2</span>' : ''}</button></header>
+      <button class="chip" data-monedas style="--c:var(--butter)" aria-label="${S.coins} monedas${vto > 1 ? `, con viento a favor (ganás ${vientoTxt(vto)})` : ''}: cómo conseguir más">${S.coins} <span class="coin"></span>${vto > 1 ? `<span class="x2" aria-hidden="true">×${String(vto).replace('.', ',')}</span>` : ''}</button></header>
       <div class="weather small">${esc(weatherLine(st))}</div>`;
   }
 
   function mRow(m, extra = '') {
     if (trabada(m)) {
       return `<button class="mis trabada" data-m="${m.id}" aria-disabled="true"><span class="thumb empty">${IC.sombrilla}</span>
-        <span class="t">${esc(m.t)}<small>${CUANDO_COSTA}</small></span><span class="chip" style="--c:var(--paper)">+${m.xp}</span></button>`;
+        <span class="t">${esc(m.t)}<small>${esc(cuandoSeAbre(m))}</small></span><span class="chip" style="--c:var(--paper)">+${m.xp}</span></button>`;
     }
     const ph = S.photo(m.id);
     return `<button class="mis" data-m="${m.id}">${ph ? `<img class="thumb" src="${ph}" alt="">` : `<span class="thumb empty">${IC.camara}</span>`}
       <span class="t">${esc(m.t)}${extra ? `<small>${extra}</small>` : ''}</span>
       <span class="chip" style="--c:${ph ? 'var(--mint)' : 'var(--paper)'}">${ph ? 'hecha' : '+' + m.xp}</span></button>`;
   }
-  const allMissions = () => [daily(), D.DUO, ...rutaMisiones(), ...secretasDe(S.me, SKY.arDate()), ...secretasHasta(), ...D.MISSIONS, horaMision()].filter(Boolean);
+  const allMissions = () => [daily(), D.DUO, ...rutaMisiones(), ...secretasDe(S.me, SKY.arDate()), ...secretasHasta(), ...misiones(), horaMision()].filter(Boolean);
   // ---------- Hora Colonia ----------
   // Cada día, a una hora al azar (la misma en todos los celus) entre las 10 y las 21, hay 5 minutos para subir lo que tenés
   // enfrente. Si la suben 6 o más dentro del rato, cada uno de ellos cobra 30 monedas.
   const HORA_PRUEBA = PROTO && /[?&]horaya/.test(location.search) ? Date.now() + 8000 : null;
-  const horaDe = (dia) => D.HORA.desde + (hash('hora' + dia) % (D.HORA.hasta - D.HORA.desde));
+  const horaDe = (dia) => { const H = D.horaDel(dia); return H.desde + (hash('hora' + dia) % (H.hasta - H.desde)); };
   function ventanaHora(dia = SKY.arDate()) {
     const m = horaDe(dia), [y, mo, d] = dia.split('-').map(Number);
     let desde = Date.UTC(y, mo - 1, d, 3) + m * 6e4; // medianoche argentina = 3 UTC
     if (HORA_PRUEBA && dia === SKY.arDate()) desde = HORA_PRUEBA; // ?horaya: para probarla ahora
-    return { m, desde, hasta: desde + D.HORA.dura * 6e4 };
+    return { m, desde, hasta: desde + D.horaDel(dia).dura * 6e4 };
   }
   const horaTexto = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
   function horaMision() {
@@ -1491,14 +1516,15 @@
     if (ahora >= v.desde && ahora < v.hasta) {
       const falta = Math.ceil((v.hasta - ahora) / 1000);
       return `<div class="card hora-colonia"><div class="spread"><div class="eyebrow">⏰ ¡Hora Colonia!</div><span class="chip" style="--c:var(--rose)" data-hora-falta>${Math.floor(falta / 60)}:${String(falta % 60).padStart(2, '0')}</span></div>
-        <p class="small" style="margin:0">Tenés 5 minutos para sacarle una foto a lo que tenés enfrente. Si la suben 6 o más, cada uno cobra ${D.HORA.c} monedas.</p>
+        <p class="small" style="margin:0">Tenés ${D.horaDel(dia).dura} minutos para sacarle una foto a lo que tenés enfrente. Cada uno cobra según cuántos la suben: ${D.horaDel(dia).premios.map(([n, c]) => `${c} monedas con ${n}`).join(', ')}. ${((n) => (n ? `Ya la ${n === 1 ? 'subió 1' : `subieron ${n}`}.` : 'Todavía no la subió nadie.'))(S.horaQuienes(dia, v.desde, v.hasta + 12e4).size)}</p>
         <div class="list">${mRow(horaMision(), 'Avisale al grupo')}</div></div>`;
     }
     if (ahora >= v.hasta) {
       const n = S.horaQuienes(dia, v.desde, v.hasta + 12e4).size;
       return `<p class="on-sky-soft small hora-paso">La Hora Colonia de hoy fue a las ${horaTexto(v.m)}${n ? `: la ${n === 1 ? 'subió 1' : `subieron ${n}`}` : ''}.${S.photo(id) ? ' Vos estuviste.' : ''}</p>`;
     }
-    return '';
+    const H = D.horaDel(dia);
+    return `<p class="on-sky-soft small hora-paso">⏰ Hoy, en algún momento entre las ${Math.floor(H.desde / 60)} y las ${Math.ceil((H.hasta + H.dura) / 60)}, cae la Hora Colonia: ${H.dura} minutos para subir lo que tenés enfrente.</p>`;
   }
   // Mientras la app está abierta: avisa cuando empieza y cobra el premio cuando ya pasó.
   let horaAvisada = '';
@@ -1507,7 +1533,7 @@
     const dia = SKY.arDate(), v = ventanaHora(dia), ahora = Date.now();
     if (ahora >= v.desde && ahora < v.hasta && horaAvisada !== dia) {
       horaAvisada = dia;
-      toast(`<span style="font-size:1.5rem">⏰</span><span><b>¡Hora Colonia!</b> Tenés 5 minutos para subir lo que tenés enfrente. <a href="#hoy">Ir a Hoy</a></span>`, 9000);
+      toast(`<span style="font-size:1.5rem">⏰</span><span><b>¡Hora Colonia!</b> Tenés ${Math.max(1, Math.ceil((v.hasta - ahora) / 6e4))} minutos para subir lo que tenés enfrente. <a href="#hoy">Ir a Hoy</a></span>`, 9000);
       if (location.hash.slice(1) === 'hoy' && scrollY < 40) render();
     }
     const el = document.querySelector('[data-hora-falta]');
@@ -1520,7 +1546,7 @@
       const dia = d.toISOString().slice(0, 10), v = ventanaHora(dia);
       if (Date.now() < v.hasta + 15 * 6e4) return; // se espera un rato a que suban todos
       const c = S.cobrarHora(dia, v.desde, v.hasta + 12e4);
-      if (c) { SONIDO.monedas(c); toast(`<span class="chip" style="--c:var(--butter)">+${c} <span class="coin"></span></span><span>La Hora Colonia la subieron ${D.HORA.minimo} o más: premio para cada uno.</span>`, 5000); }
+      if (c) { SONIDO.monedas(c); toast(`<span class="chip" style="--c:var(--butter)">+${c} <span class="coin"></span></span><span>La Hora Colonia la subieron ${S.horaQuienes(dia, v.desde, v.hasta + 12e4).size}: premio para cada uno.</span>`, 5000); }
     });
   }
 
@@ -1654,7 +1680,7 @@
       ['var(--rose)', `<p>Subiste</p><b class="wr-num">${st.fotos}</b><p>fotos a la colonia</p><p class="small">Puesto ${puesto(st.fotos, (pid) => S.stats(pid).fotos)} de ${D.PEOPLE.length} en fotos.</p>
         ${mejor && mejor[1] ? `<img class="wr-foto" src="${fotoUrl(mejor[0])}" alt=""><p class="small">La que más reacciones tuvo: ${mejor[1]}.</p>` : ''}`],
       ['var(--butter)', `<p>Estuviste en la app</p><b class="wr-num">${h ? `${h} h ${min} min` : `${min} min`}</b><p>${c['app.aperturas'] || 0} veces que entraste</p>${franja && franja[1] ? `<p class="small">Tus fotos, casi siempre ${franja[0]}.</p>` : ''}<p class="small muted">Desde el 27/11, cuando la app empezó a contar.</p>`],
-      ['var(--mint)', `<p>Mirando el mar</p><b class="wr-num">${Math.round((c['mar.seg'] || 0) / 60)} min</b><p>${c['mar.notas'] || 0} notas tocadas · ${c['mar.delfines'] || 0} delfines</p><p class="small">${c['mar.hundidos'] ? `Hundiste al Holandés ${c['mar.hundidos']} ${c['mar.hundidos'] === 1 ? 'vez' : 'veces'}` : 'El Holandés no te encontró'}${c['mar.golpes'] ? ` · ${c['mar.golpes']} golpes al barco` : ''}.</p>`],
+      ['var(--mint)', `<p>Mirando el mar</p><b class="wr-num">${Math.round((c['mar.seg'] || 0) / 60)} min</b><p>${c['mar.notas'] || 0} notas tocadas · ${Math.min(c['mar.delfines'] || 0, Math.ceil((c['mar.seg'] || 0) / 25))} delfines</p><p class="small">${c['mar.hundidos'] ? `Hundiste al Holandés ${c['mar.hundidos']} ${c['mar.hundidos'] === 1 ? 'vez' : 'veces'}` : 'El Holandés no te encontró'}${c['mar.golpes'] ? ` · ${c['mar.golpes']} golpes al barco` : ''}.</p>`],
       ['var(--lav)', `<p>Regalaste</p><b class="wr-num">${regalos.length}</b><p>cosas del kiosco</p>${masItem ? `<div class="wr-item">${ARTE.item(masItem[0], shopItem(masItem[0]).col)}</div><p class="small">Lo que más regalaste: ${esc(shopItem(masItem[0]).n.toLowerCase())}.</p>` : ''}${masPara ? `<p class="small">A quien más le regalaste: ${esc(person(masPara[0]).n)}.</p>` : ''}`],
       ['var(--coral)', `<p>Pusiste</p><b class="wr-num">${reacMias.length}</b><p>reacciones · recibiste ${recibidas}</p>${masReac ? `<img class="face wr-face chica" src="${face(masReac[0])}" alt=""><p class="small">A quien más le reaccionaste: ${esc(person(masReac[0]).n)} (${masReac[1]}).</p>` : ''}`],
       ['var(--celeste)', `<p>Terminaste en</p><b class="wr-num">nivel ${L.i + 1}</b><p>${esc(L.n)} · ${xp} XP</p><p class="small">${st.dias} días entrando a la app.</p>`],
@@ -1721,7 +1747,7 @@
   function bindMissions(root) {
     root.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
       const m = allMissions().find((x) => x.id === b.dataset.m);
-      if (trabada(m)) return toast(`<span>${CUANDO_COSTA}, cuando ya estemos todos allá.</span>`);
+      if (trabada(m)) return toast(`<span>${esc(cuandoSeAbre(m))}.</span>`);
       const ph = S.photo(m.id);
       if (!ph) return askPhoto(m);
       sheet(`<div style="display:grid;gap:12px;justify-items:center;text-align:center">
@@ -1756,6 +1782,7 @@
         <div class="on-sky-soft small" id="oir" hidden>tocá la playa para escuchar</div>
         <button class="silencio small" id="silencio" hidden>🔕 ¿No se escucha? Si el celu está en silencio, tocá acá y suena igual</button>
         <button class="btn ghost mirar" id="mirar">Mirar el mar</button>
+        ${enElMarHTML()}
       </section>`;
       $('#enter').addEventListener('click', () => go(S.me ? 'hoy' : 'quien'));
       $('#sonido').addEventListener('click', INICIO.alternar);
@@ -1791,6 +1818,7 @@
       screen.innerHTML = `${top()}
         <p class="on-sky-soft como">Sacá la foto que pide cada misión: se vuelve figurita en tu álbum y te da monedas para tu altarcito${antesFoto ? `. Con ${D.FOTO.figus} figuritas aparecés en la foto del 8/12` : ''}.</p>
         ${enLineaHTML()}
+        ${enElMarHTML()}
         ${horaHTML()}
         ${desafiosHTML()}
         ${wrappedHTML()}
@@ -1800,6 +1828,7 @@
         ${entreCapitulos() ? ideasCard() : ''}
         <div class="card"><div class="spread"><div class="eyebrow">Misión del día</div><span class="chip">${c.big} ${esc(c.small)}</span></div>
           <div class="list">${mRow(d, 'Sacá la foto y se vuelve figurita')}</div></div>
+        ${previaHTML()}
         ${S.sobres() && RECUERDOS ? `<button class="card sobres-hoy" data-sobres><span class="sobre chico" aria-hidden="true"><span class="sobre-sello">♡</span></span><span><b>${S.sobres() === 1 ? 'Tenés un sobre sin abrir' : `Tenés ${S.sobres()} sobres sin abrir`}</b><br><span class="small muted">Fotos del baúl de la colonia</span></span><span class="chip" style="--c:var(--rose)">Abrir</span></button>` : ''}
         <div class="card dark"><div class="spread"><div class="eyebrow">Tus misiones secretas</div><span class="small muted">dos nuevas por día</span></div>
           ${S.secretSeen() ? `<div class="list">${hoyS.map((m) => mRow(m, 'No se la muestres a nadie')).join('')}</div>${atras ? `<a class="small" href="#album" style="color:var(--b-soft)">Tenés ${atras} ${atras === 1 ? 'pendiente' : 'pendientes'} de días anteriores</a>` : ''}`
@@ -1849,7 +1878,7 @@
       const dias = Object.keys(S.photos()).filter((k) => k.startsWith('dia-')).sort().reverse().map((id) => ({ id, t: misionDe(id) }));
       const ruta = miVehiculo() && (rutaAbierta() || R.paradas.some((p) => S.photo('ruta-' + p.id))) ? R.paradas.map((p) => ({ id: 'ruta-' + p.id, t: (miVehiculo().micro && p.micro) || p.t, xp: R.xp })) : [];
       const series = D.SERIES.filter((s) => s.id !== 'dia').map((s) => {
-        const todas = D.MISSIONS.filter((m) => m.s === s.id);
+        const todas = misiones().filter((m) => m.s === s.id);
         return tarjeta(s.n, null, todas.filter((m) => !trabada(m)), todas);
       }).join('');
       screen.innerHTML = `${top()}<h1 class="on-sky" style="font-size:1.7rem">Álbum</h1>
@@ -1948,7 +1977,7 @@
         const locked = it.lv > L + 1, blocked = blockedFor(it, S.me);
         return `<button class="item${locked ? ' locked' : ''}" data-i="${it.id}" ${locked ? 'aria-disabled="true"' : ''}>
           <span class="ic" style="--c:var(--paper)">${ARTE.item(it.id, it.col)}</span>
-          <span>${esc(it.n)}</span><span class="small">${locked ? 'nivel ' + it.lv : blocked ? 'ya tenés' : precioHTML(it)}</span>${para && !locked ? `<span class="small xp-regalo">+${S.gana(D.xpRegalo(S.precio(it)))} XP · +${D.puntosRegalo(it.p)} pts</span>` : ''}</button>`;
+          <span>${esc(it.n)}</span><span class="small">${locked ? 'nivel ' + it.lv : blocked ? 'ya tenés' : precioHTML(it)}</span>${para && !locked ? `<span class="small xp-regalo">+${S.gana(D.xpRegalo(S.precio(it)))} XP · +${D.puntosRegalo(it.p, SKY.arDate())} ${D.puntosRegalo(it.p, SKY.arDate()) === 1 ? 'pto' : 'pts'}</span>` : ''}</button>`;
       };
       const grupo = (f) => D.SHOP.filter((x) => ARTE.has(x.id) && !x.retirado && !x.unico && f(x)).sort((a, b) => a.p - b.p).map(cell).join('');
       const bloque = (t, nota, f) => { const h = grupo(f); return h ? `<div class="card"><div class="eyebrow">${t}</div>${nota ? `<p class="small muted" style="margin:0">${nota}</p>` : ''}<div class="shop">${h}</div></div>` : ''; };
@@ -1963,7 +1992,7 @@
       const tengo = S.logroValor('compras'), hay = S.logroMeta('compras', 'todo');
       screen.innerHTML = `${top()}
         <div class="spread"><h1 class="on-sky" style="font-size:1.7rem">Kiosco</h1>${para ? '<button class="btn ghost" id="noRegalar">Volver a su altarcito</button>' : '<a class="btn ghost" href="#altar" style="text-decoration:none">Volver al altarcito</a>'}</div>
-        ${para ? `<div class="card para-quien"><img class="face" src="${face(para.id)}" alt=""><div><b>Elegí algo para ${esc(para.n)}</b><p class="small muted" style="margin:0">Va directo a su altarcito, con tu nombre. Regalar suma experiencia: 1 XP cada 2 monedas.</p></div></div>`
+        ${para ? `<div class="card para-quien"><img class="face" src="${face(para.id)}" alt=""><div><b>Elegí algo para ${esc(para.n)}</b><p class="small muted" style="margin:0">Va directo a su altarcito, con tu nombre. Regalar suma experiencia: 1 XP cada 2 monedas. En la tabla cuentan tus ${D.PUNTOS.porDia} regalos de más puntos de cada día.</p></div></div>`
           : `<p class="on-sky-soft" style="margin:0">Todo lo que comprás va a tu altarcito playero. Si lo regalás, además suma experiencia: 1 XP cada 2 monedas. <b>Compraste ${Math.min(tengo, hay)} de las ${hay} cosas del kiosco.</b></p>`}
         ${martes}
         ${loteCard}
@@ -1985,7 +2014,7 @@
           <div class="art-big">${ARTE.item(it.id, it.col)}</div><h2>${esc(it.n)}</h2>
           ${it.sub ? `<p class="muted" style="margin:-6px 0 0">${esc(it.sub)}</p>` : ''}
           ${it.d ? `<p class="desc">${esc(it.d)}</p>` : ''}
-          <div class="row" style="justify-content:center"><span class="chip" style="--c:var(--butter)">${precioHTML(it)}</span><span class="chip" style="--c:var(--mint)">+${S.gana(D.xpRegalo(pr))} XP y +${D.puntosRegalo(it.p)} pts si lo regalás</span></div>
+          <div class="row" style="justify-content:center"><span class="chip" style="--c:var(--butter)">${precioHTML(it)}</span><span class="chip" style="--c:var(--mint)">+${S.gana(D.xpRegalo(pr))} XP y +${D.puntosRegalo(it.p, SKY.arDate())} ${D.puntosRegalo(it.p, SKY.arDate()) === 1 ? 'pto' : 'pts'} si lo regalás</span></div>
           ${acciones !== null ? acciones : `${mineBlocked ? `<p class="small muted" style="margin:0">Ya tenés ${it.id === 'carpa' ? 'la carpa' : 'tu refugio'}. Se lo podés regalar a alguien.</p>` : ''}
           ${can ? `<div class="row" style="justify-content:center">${mineBlocked ? '' : '<button class="btn" id="forMe" data-mudo style="--c:var(--mint)">Para mí</button>'}<button class="btn" id="gift" style="--c:var(--rose)">Regalar</button></div>
             <div id="giftTo" hidden><p class="small muted" style="margin:0 0 8px">¿A quién?</p><div class="faces" style="grid-template-columns:repeat(4,1fr)">${others.map((p) => `<button class="pick" data-to="${p.id}" data-mudo><img class="face" src="${face(p.id)}" alt="" style="width:52px;height:52px"><span class="small">${esc(p.n)}</span></button>`).join('')}</div></div>`
@@ -2156,7 +2185,7 @@
     sheet(`<div class="plata">
       <div class="eyebrow">Tus monedas</div>
       <div class="plata-total">${S.coins} <span class="coin"></span></div>
-      ${vt ? `<p class="viento-nota">🌬️ <b>Viento a favor:</b> vas en la mitad de abajo de la tabla, así que todo lo que ganás (monedas y experiencia) vale el doble hasta que la pases.</p>` : ''}
+      ${vt ? `<p class="viento-nota">🌬️ <b>Viento a favor:</b> por tu lugar en la tabla, todo lo que ganás (monedas y experiencia) vale ${vientoTxt(S.viento())}.</p>` : ''}
       <div><h2>Cómo se consiguen</h2><ul>
         ${fila('Sueldo por entrar cada día (sube con la racha)', `${Su.base + Su.porDia} a ${Su.tope}`)}
         ${fila('Desafíos del día, 3 por día', `${Ds.facil.c} a ${Ds.dificil.c}`)}
@@ -2171,7 +2200,7 @@
         <li><span>Vender algo de tu altarcito (lo regalado no)</span><span class="chip" style="--c:var(--butter)">80% <span class="coin"></span></span></li>
       </ul></div>
       <div><h2>Para qué sirven</h2><p>Se gastan en el kiosco: cosas para tu altarcito playero o regalos para el altarcito de otra persona. Lo más caro también pide subir de nivel. Los martes, el kiosco está al ${Math.round(D.MARTES.rebaja * 100)}% menos.</p></div>
-      ${vt ? '' : '<p class="small muted" style="margin:0">Los que van en la mitad de abajo de la tabla tienen viento a favor: ganan el doble de todo.</p>'}
+      ${vt ? '' : '<p class="small muted" style="margin:0">Los tres últimos de la tabla tienen viento a favor y ganan el doble de todo; los cuatro que siguen, una vez y media.</p>'}
       <div class="row" style="justify-content:center"><button class="btn" id="irKiosco" style="--c:var(--butter)">Ir al kiosco</button><button class="btn ghost" data-close>Cerrar</button></div></div>`,
     (bg) => bg.querySelector('#irKiosco').addEventListener('click', () => { bg.remove(); go('kiosco'); }));
   }
@@ -2214,9 +2243,10 @@
     if (cosas.length) setTimeout(() => souvenir(cosas[0]), 900);
     if (got.length) { SONIDO.monedas(got.reduce((n, a) => n + a.c, 0)); setTimeout(render, got.length * 700); }
     setTimeout(cobrarPremios, 1500);
+    setTimeout(avisarPrevia, got.length * 700 + 3600);
     if (S.salvavidasUsado) { const d = S.salvavidasUsado.split('-'); S.salvavidasUsado = null; setTimeout(() => toast(`<span>🛟 El ${+d[2]}/${+d[1]} no entraste: usaste un salvavidas y tu racha sigue.</span>`, 5000), 600); }
     const hoy = SKY.arDate();
-    if (S.viento() > 1 && !S.visto('viento:' + hoy)) { S.marcar('viento:' + hoy); setTimeout(() => toast('<span style="font-size:1.5rem">🌬️</span><span><b>Viento a favor:</b> hoy todo lo que ganás vale el doble (vas en la mitad de abajo de la tabla).</span>', 5000), got.length * 700 + 1600); }
+    if (S.viento() > 1 && !S.visto('viento:' + hoy)) { S.marcar('viento:' + hoy); setTimeout(() => toast(`<span style="font-size:1.5rem">🌬️</span><span><b>Viento a favor:</b> por tu lugar en la tabla, hoy todo lo que ganás vale ${vientoTxt(S.viento())}.</span>`, 5000), got.length * 700 + 1600); }
     if (S.martes() && !S.visto('martes:' + hoy)) { S.marcar('martes:' + hoy); setTimeout(() => toast(`<span style="font-size:1.5rem">🏷️</span><span><b>Martes de liquidación:</b> el kiosco está al ${Math.round(D.MARTES.rebaja * 100)}% menos hasta la medianoche.</span>`, 5000), got.length * 700 + 2600); }
     const rh = S.rachaHoy; S.rachaHoy = null;
     if (rh) setTimeout(() => toastXp(rh.dias === D.RACHA.dorado ? `¡${rh.dias} días seguidos! Tu foto ya tiene borde dorado ✦` : `Racha de ${rh.dias} días seguidos${rh.dias > D.RACHA.dorado ? ' ✦' : ''}`, rh), got.length * 700 + 400);
@@ -2738,6 +2768,7 @@
     revisarAgua();
   }
   function sacarEscena() {
+    avisoEchado = false;
     seVaFantasma(true);
     terminaSolo();
     clearTimeout(mimosT); mimosT = null;
@@ -2893,7 +2924,14 @@
   // Lo que llega de los demás que miran el mar.
   function recibirMar(m) {
     if (!m || !m.de || m.de === yoEnElMar() || !document.querySelector('.mirar-capa') || !conPersona()) return;
-    if (m.t === 'hola') { publicar(escena.get(yoEnElMar())); return; }
+    if (m.t === 'hola') {
+      publicar(escena.get(yoEnElMar()));
+      // quien llega con la pelea empezada se suma: le mando la hora, la vida y cuánto le pegué hasta ahora
+      const f = fantasma;
+      if (f && f.inicio && !f.hundido && !f.escapo) { S.enviarMar({ t: 'pelea', pi: f.inicio, vm: f.vm, nv: f.nv, pe: f.perros, ga: f.gatos }); if (f.mios) S.enviarMar({ t: 'golpes', pi: f.inicio, vm: f.vm, n: f.mios }); }
+      return;
+    }
+    if (!fantasma && (m.t === 'pelea' || m.t === 'golpes' || (m.t === 'estado' && m.pi != null))) unirsePelea(m);
     // el barco fantasma: cuándo arrancó la pelea, los golpes de cada uno (su total) y si alguien vio que se hundió
     if (m.t === 'brindis') { brindar(m.de, false); return; }
     if (m.t === 'paquete') { paqueteDeOtro(m.de, m.c); return; }
@@ -3308,7 +3346,7 @@
   // (o si todavía está alta) no se toca, y apretar sin parar no sirve (cada toque de más la deja sin tocar un ratito). Cuantos más toques, más rápido cae
   // y más se desvía. Si pica, se corta el jueguito, rebota hasta quedarse quieta y al rato vuelve rodando a los pies de su
   // dueño. Solo la toca su dueño; los demás ven los toques. Si aparece el Holandés, se corta y queda en la arena sin tocarse.
-  // El récord es de toda la colonia (cuentas pases.max).
+  // El récord es de toda la colonia (cuentas jueguito.max; el de antes, pases.max, era de cuando se podía tocar sin parar).
   const pelotas = new Map(); // pid → { el, id, pid, n, x, y, vx, vy, suelo, vuela, quieta, raf, t, bloqueo, yoToque }
   // g: gravedad (px/s² en una pantalla de 800 de alto) · alto: cuánto sube sobre la arena · radio: dónde vale el toque ·
   // cerca: hasta dónde un toque cuenta como "a la pelota" · bloqueo: ms sin poder tocarla después de un toque que no valió ·
@@ -3435,8 +3473,8 @@
   function terminar(b, contar) {
     const n = b.n, c = b.el.querySelector('.cuenta');
     if (contar && n > 1) {
-      if (b.yoToque) S.record('pases.max', n);
-      const rec = Math.max(S.maxDeTodos('pases.max'), n);
+      if (b.yoToque) S.record('jueguito.max', n);
+      const rec = Math.max(S.maxDeTodos('jueguito.max'), n);
       c.textContent = `${n} toques · récord ${rec}`;
       clearTimeout(b.cartel); b.cartel = setTimeout(() => { if (!b.n) c.textContent = ''; }, 3000);
     } else c.textContent = '';
@@ -3839,6 +3877,7 @@
     return vaDerecha(t) ? 0 : 2;
   }
   let fantasma = null; // { desde, bajo (desde cuándo son menos), t (relámpagos), g (sustos) }
+  let avisoEchado = false; // ya se explicó en esta visita por qué hoy no viene
   // [centro x %, arriba %, ancho %, opacidad, espejada]
   const NUBES_FANTASMA = [[14, 2, 72, 0.5, 0], [80, 5, 66, 0.45, 1], [47, -2, 60, 0.36, 0], [-2, 24, 62, 0.42, 1], [100, 27, 68, 0.46, 0], [28, 37, 50, 0.3, 1], [74, 39, 46, 0.28, 0]];
   const deFantasma = (cls) => document.querySelector(`#sky .${cls}:not(.se-va)`);
@@ -3847,6 +3886,7 @@
     if (!fantasma) {
       const hoy = SKY.arDate(), echado = echadoHoy === hoy || perdidoHoy === hoy || [...escena.keys()].some((pid) => S.hundioHoy(pid) || S.perdioHoy(pid));
       if (mirando && escena.size >= FANTASMA_MIN && !echado) llegaFantasma();
+      else if (mirando && !avisoEchado && marDesde && Date.now() - marDesde > 7000) explicarEchado(); // cuando ya llegaron todos
       return;
     }
     // una vez que arrancó la pelea sigue aunque queden menos de 6 (antes de arrancar, si se van, se va sin hacer nada)
@@ -3856,7 +3896,27 @@
     if (!fantasma.bajo) fantasma.bajo = Date.now();
     if (Date.now() - fantasma.bajo > 6000) seVaFantasma(); else moverBarco();
   }
-  function llegaFantasma() {
+  // Quien no estuvo y entra cuando ya lo hundieron: con quién se peleó y por qué no aparece (una vez por visita).
+  function explicarEchado() {
+    const yo = yoEnElMar(), ids = [...escena.keys()].filter((id) => id !== yo && S.hundioHoy(id));
+    if (!ids.length || S.hundioHoy() || S.perdioHoy()) return;
+    avisoEchado = true;
+    const capa = document.querySelector('.mirar-capa'), n = ids.map(nombreMar), quienes = n.length > 1 ? `${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}` : n[0];
+    if (!capa) return;
+    const p = document.createElement('div');
+    p.className = 'pista-mar pista-echado';
+    p.innerHTML = `Hoy ${esc(quienes)} ya ${n.length > 1 ? 'hundieron' : 'hundió'} al <b>Holandés</b>. Mañana vuelve.`;
+    capa.appendChild(p);
+    setTimeout(() => p.classList.add('fuera'), 7000); setTimeout(() => p.remove(), 8500);
+  }
+  // Entraste con la pelea empezada: aparece el barco y te sumás con la hora y la vida de los demás (aunque ya sean menos de 6).
+  // Con menos de 12 segundos por delante, no: no llegás a pegarle y te podría robar.
+  function unirsePelea(m) {
+    const ahora = Date.now(), hoy = SKY.arDate();
+    if (fantasma || m.pi == null || !m.vm || ahora > m.pi + PELEA - 12000 || m.pi - ahora > 15000 || echadoHoy === hoy || perdidoHoy === hoy || S.hundioHoy() || S.perdioHoy()) return;
+    llegaFantasma(m);
+  }
+  function llegaFantasma(con) {
     const sky = document.getElementById('sky');
     fantasma = { desde: Date.now(), bajo: 0 };
     document.body.classList.add('fantasma');
@@ -3892,7 +3952,7 @@
       bb.innerHTML = '<div class="bb-fila"><b>El Holandés Laburante <span class="bb-nivel"></span></b><span class="bb-tiempo">1:00</span></div><div class="bb-vida"><i class="bb-golpe"></i><i class="bb-lleno"></i><span class="bb-num"></span></div><div class="bb-msg" aria-live="polite"></div>';
       capa.appendChild(bb);
     }
-    armarPelea(fantasma);
+    armarPelea(fantasma, con);
   }
   function seVaFantasma(ya) {
     if (!fantasma) return;
@@ -4008,13 +4068,14 @@
     f.rg = reglas(nv); f.rg.cada += Math.min(1500, 500 * f.gatos);
   }
   const mordidas = (f) => Math.floor((f.perros || 0) * 0.5 * Math.min(PELEA, Math.max(0, Date.now() - f.inicio)) / 1000);
-  function armarPelea(f) {
-    const nv = NIVEL_PRUEBA != null ? NIVEL_PRUEBA : S.nivelBarco();
+  function armarPelea(f, con) {
+    const nv = con && con.nv != null ? con.nv : NIVEL_PRUEBA != null ? NIVEL_PRUEBA : S.nivelBarco();
     const ms = [...document.querySelectorAll('#sky .mascota-mar')].map((el) => D.MASCOTAS[el.dataset.m]);
-    fijarReglas(f, nv, ms.filter((t) => t === 'perro').length, ms.filter((t) => t === 'gato').length);
+    fijarReglas(f, nv, con && con.pe != null ? con.pe : ms.filter((t) => t === 'perro').length, con && con.ga != null ? con.ga : ms.filter((t) => t === 'gato').length);
     Object.assign(f, { inicio: Math.ceil((Date.now() + PREVIA) / 5000) * 5000, vm: f.rg.vidaPor * Math.max(FANTASMA_MIN, escena.size), golpes: {}, mios: 0, enviados: 0,
       ultimoEnvio: 0, ultimoToque: 0, ultimoSacudon: 0, ultimaPelea: 0, msgHasta: 0, mareados: {}, tiros: new Set(), prueba: {}, pulsoT: Date.now() });
-    S.enviarMar({ t: 'pelea', pi: f.inicio, vm: f.vm, nv: f.nv, pe: f.perros, ga: f.gatos });
+    if (con) { f.inicio = con.pi; f.vm = con.vm; f.incompleta = con.pe == null; } // se suma a una que ya estaba
+    else S.enviarMar({ t: 'pelea', pi: f.inicio, vm: f.vm, nv: f.nv, pe: f.perros, ga: f.gatos });
     f.reloj = setInterval(() => pulso(f), 150);
     pintarNivel(); pintarBarra();
   }
@@ -4030,7 +4091,11 @@
   // Otro celu arrancó la pelea antes (o con más gente): me pongo en su hora. Si el atrasado es el otro, le aviso la mía.
   function adoptarPelea(pi, vm, nv, pe, ga) {
     const f = fantasma;
-    if (!f || !f.inicio || f.hundido || f.escapo || pi == null || Math.abs(pi - f.inicio) > 30000) return;
+    if (!f || !f.inicio || f.hundido || f.escapo || pi == null) return;
+    // más de 30 s de diferencia: solo si la otra sigue en curso y yo todavía no le pegué (entré tarde y me armé una mía)
+    const tarde = pi < f.inicio && !f.mios && Date.now() < pi + PELEA;
+    if (Math.abs(pi - f.inicio) > 30000 && !tarde) return;
+    if (f.incompleta && pi === f.inicio && pe != null) { f.incompleta = false; fijarReglas(f, nv != null ? nv : f.nv, pe, ga); pintarNivel(); }
     if (pi < f.inicio || (pi === f.inicio && vm > f.vm)) {
       f.inicio = pi; if (vm) f.vm = vm;
       if (nv != null) { fijarReglas(f, nv, pe != null ? pe : f.perros, ga != null ? ga : f.gatos); pintarNivel(); }
@@ -4065,8 +4130,9 @@
   // Los golpes de otro (su total hasta ahora): chispitas de su color sobre su personita, como mucho dos veces por segundo.
   function golpesDe(pid, pi, vm, n) {
     const f = fantasma;
-    if (!f || !f.inicio || f.hundido || pi == null || Math.abs(pi - f.inicio) > 30000 || pid === yoEnElMar()) return;
+    if (!f || !f.inicio || f.hundido || pi == null || pid === yoEnElMar()) return;
     adoptarPelea(pi, vm);
+    if (Math.abs(pi - f.inicio) > 30000) return;
     if (!(n > (f.golpes[pid] || 0))) return;
     f.golpes[pid] = n;
     const p = escena.get(pid), ahora = Date.now();
@@ -4281,7 +4347,7 @@
 
   // ---------- a solas: delfines y la cola de sirena ----------
   // Si estás mirando el mar sin nadie más: cada 25 segundos salta un delfín en algún lugar del mar, y en algún momento al
-  // azar (una vez por visita) asoma una cola de sirena: está 5 segundos, brilla y se va. Si la tocás a tiempo, 250 monedas
+  // azar (una vez por visita) asoma una cola de sirena: está 5 segundos, brilla y se va. Si la tocás a tiempo, 100 monedas
   // (una vez por día; si ya la atrapaste hoy, no aparece).
   let solo = null; // { d: reloj de los delfines, s: el de la sirena }
   const DELFIN_CADA = 25000, SIRENA_DURA = 5000;
@@ -4300,7 +4366,7 @@
   const enPantalla = (x, y) => { const r = document.getElementById('sky').getBoundingClientRect(); return [r.left + (r.width * x) / 100, r.top + (r.height * y) / 100]; };
   function delfin() {
     const sky = document.getElementById('sky');
-    if (!sky || !document.querySelector('.mirar-capa')) return;
+    if (!sky || document.hidden || !document.querySelector('.mirar-capa')) return; // con la app de fondo no salta ni cuenta
     const izq = Math.random() < 0.5, x = 18 + Math.random() * 64, y = 59.5 + Math.random() * 5, w = 40 + (y - 59.5) * 4;
     const el = document.createElement('div');
     el.className = 'delfin-mar' + (izq ? ' izq' : '');
@@ -4340,13 +4406,13 @@
 
   if (PROTO) window.__personitas = { PERSONITAS, personitaSVG, paletaPersonita }; // para armar muestras en el modo demo
   if (PROTO) window.__prueba = { capsulaHTML, escribirCapsula, leerCapsula, horaHTML, abrirPremios, ganadoresPremios, verWrapped };
-  if (PROTO) window.__mar = { delfin, sirena: () => { if (!solo) solo = { d: 0 }; sirena(); }, escapar: () => fantasma && fantasma.inicio && escaparse(fantasma), barco: () => fantasma && { inicio: fantasma.inicio, nv: fantasma.nv, perros: fantasma.perros, gatos: fantasma.gatos, vm: fantasma.vm, vida: vidaDe(fantasma), mios: fantasma.mios, hundido: !!fantasma.hundido, escapo: !!fantasma.escapo } }; // para probar en el modo demo
+  if (PROTO) window.__mar = { recibir: recibirMar, explicar: explicarEchado, delfin, sirena: () => { if (!solo) solo = { d: 0 }; sirena(); }, escapar: () => fantasma && fantasma.inicio && escaparse(fantasma), barco: () => fantasma && { inicio: fantasma.inicio, nv: fantasma.nv, perros: fantasma.perros, gatos: fantasma.gatos, vm: fantasma.vm, vida: vidaDe(fantasma), mios: fantasma.mios, hundido: !!fantasma.hundido, escapo: !!fantasma.escapo } }; // para probar en el modo demo
 
   // A quien le desaprueban una foto (o la recupera) le llega el aviso con lo que perdió o volvió.
   function avisarDesaprobadas(cambios) {
     cambios.slice(0, 3).forEach((c, i) => setTimeout(() => {
       const t = esc(tituloFoto(c.mid, S.me)), cuanto = `${c.xp} XP${c.c ? ` y ${c.c} monedas` : ''}`;
-      toast(c.mala ? `<span style="font-size:1.6rem">❌</span><span>Tu foto <b>${t}</b> quedó desaprobada: ${S.cruces} cruces rojas. Perdiste ${cuanto}. Cambiala para recuperarlos.</span>`
+      toast(c.mala ? `<span style="font-size:1.6rem">❌</span><span>Tu foto <b>${t}</b> quedó desaprobada: ${S.cruces} ❌ más que ✅. Perdiste ${cuanto}. Cambiala, o juntá ✅, para recuperarlos.</span>`
         : `<span style="font-size:1.6rem">✅</span><span>Tu foto <b>${t}</b> volvió a valer. Recuperaste ${cuanto}.</span>`, 6000);
     }, i * 1200));
     if (cambios.length) { SONIDO[cambios[0].mala ? 'no' : 'si'](); setTimeout(render, 300); }
@@ -4364,6 +4430,17 @@
     toast(`<img class="face" src="${face(pid)}" alt="" style="width:40px;height:40px"><span><b>${esc(person(pid).n)}</b> está en la colonia</span>`, 4200);
     SONIDO.plop();
   }
+  // En Hoy y en la portada: las caritas de quienes están mirando el mar ahora. Tocarlo te lleva con ellos.
+  function enElMarHTML() {
+    const ids = S.me ? S.enElMar().filter((id) => id !== S.me && person(id)) : [], nombres = ids.map((id) => person(id).n);
+    const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}` : nombres[0] || '';
+    return `<div id="enMar">${ids.length ? `<button class="en-linea en-mar" data-ir-mar aria-label="${esc(lista)} ${ids.length === 1 ? 'está' : 'están'} mirando el mar: ir"><span class="small">🌊 Mirando el mar</span><span class="caras">${ids.slice(0, 5).map((id) => `<span class="cara-linea"><img class="face" src="${face(id)}" alt=""></span>`).join('')}</span>${ids.length > 5 ? `<b class="small">+${ids.length - 5}</b>` : ''}<span class="small ir">ir</span></button>` : ''}</div>`;
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('[data-ir-mar]')) return;
+    if (location.hash.slice(1) === 'portada' || !location.hash) { mirarMar(); return; }
+    go('portada'); setTimeout(() => { if (!document.querySelector('.mirar-capa')) mirarMar(); }, 350);
+  });
   // En Hoy: las caritas de quienes tienen la app abierta ahora.
   function enLineaHTML() {
     const ids = S.me ? S.conectados().filter(person) : [];
@@ -4376,7 +4453,7 @@
     if (ev && ev.llego) return avisarLlegada(ev.llego);
     if (ev && ev.mar) return recibirMar(ev.mar);
     if (ev && ev.desap) avisarDesaprobadas(ev.desap);
-    if (ev && ev.presencia) { const el = $('#enLinea'); if (el) el.outerHTML = enLineaHTML(); armarEscena(); return; }
+    if (ev && ev.presencia) { const el = $('#enLinea'), em = $('#enMar'); if (el) el.outerHTML = enLineaHTML(); if (em) em.outerHTML = enElMarHTML(); armarEscena(); return; }
     if (ev && ev.gift) setTimeout(mostrarRegalos, 300);
     if (ev && ev.uploadFailed) toast('<span>No se pudo subir la foto. Queda guardada y se reintenta cuando haya señal.</span>', 4500);
     avisarBocinas();

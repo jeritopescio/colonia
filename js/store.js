@@ -263,19 +263,28 @@ window.STORE = (function () {
   addEventListener('online', () => { if (client) { pull().then(emit).catch(() => {}); uploadPending(); } });
 
   const others = () => s.cache.players;
-  // Viento a favor: si estás en la mitad de abajo de la tabla (por puntos), todo lo que ganás vale doble. Se recalcula
-  // cada pocos segundos (se pregunta muchas veces seguidas, por ejemplo al dibujar el kiosco).
+  // Viento a favor: según cuántas personas tenés arriba en la tabla (por puntos), todo lo que ganás vale el doble, una vez y
+  // media o lo de siempre (D.VIENTO). Se recalcula cada pocos segundos (se pregunta muchas veces seguidas).
   let vientoMemo = { t: 0, v: 1, me: null };
   function viento() {
     if (!s.me) return 1;
     if (vientoMemo.me === s.me && Date.now() - vientoMemo.t < 3000) return vientoMemo.v;
     const mios = api.puntos(s.me).pts;
     const arriba = D.PEOPLE.filter((p) => p.id !== s.me && api.puntos(p.id).pts > mios).length;
-    vientoMemo = { t: Date.now(), v: arriba >= Math.ceil(D.PEOPLE.length / 2) ? D.VIENTO.x : 1, me: s.me };
+    const n = D.PEOPLE.length, V = D.VIENTO;
+    vientoMemo = { t: Date.now(), v: arriba >= n - V.ultimos ? V.x : arriba >= n - V.ultimos - V.siguientes ? V.y : 1, me: s.me };
     return vientoMemo.v;
   }
-  // Los puntos que da un regalo, según lo que cuesta lo que se regaló.
-  const ptsRegalo = (id) => { const it = D.SHOP.find((x) => x.id === id) || D.SHOP.find((x) => x.id === D.ALIAS[id]); return D.puntosRegalo(it && it.p); };
+  // Los puntos que da un regalo, según lo que cuesta lo que se regaló y el día en que se hizo.
+  const ptsRegalo = (id, dia) => { const it = D.SHOP.find((x) => x.id === id) || D.SHOP.find((x) => x.id === D.ALIAS[id]); return D.puntosRegalo(it && it.p, dia); };
+  // Los de varios regalos: de cada día (desde el 1/12) cuentan los 5 de más puntos.
+  const ptsRegalos = (lista) => {
+    const porDia = {};
+    let t = 0;
+    lista.forEach((g) => { const dia = arDia(g.creado), n = ptsRegalo(g.item, dia); if (dia < D.PUNTOS.desde) t += n; else (porDia[dia] = porDia[dia] || []).push(n); });
+    Object.values(porDia).forEach((l) => { t += l.sort((a, b) => b - a).slice(0, D.PUNTOS.porDia).reduce((a, n) => a + n, 0); });
+    return t;
+  };
   const gana = (n, m) => Math.round(n * (m || viento()));
   // ---------- desafíos del día ----------
   // Los de un día salen de la fecha (los mismos para todos). Lo que llevás hoy va en ach.desafios = { d, p, v, ok }:
@@ -333,7 +342,8 @@ window.STORE = (function () {
   const reacTDe = (pid) => (pid === s.me ? s.reacT : live ? ((s.cache.players[pid] || {}).datos || {}).reacT || {} : {});
   // Cuándo se subió la foto que hay ahora (al cambiarla, las reacciones de antes ya no cuentan).
   const creadaDe = (pid, mid) => { const f = s.cache.figs.find((x) => x.jugador === pid && x.mision === mid); return f ? f.creada || '' : ''; };
-  // Fotos desaprobadas: con CRUCES o más cruces rojas, la foto pierde lo que dio (experiencia y monedas) hasta que se cambie.
+  // Fotos desaprobadas: con CRUCES o más cruces rojas por encima de las ✅ (cada ✅ anula una ❌), la foto pierde lo que dio
+  // (experiencia y monedas) hasta que se cambie o junte ✅.
   const CRUCES = 4;
   // La experiencia que dio cada misión (anotada al subirla; para las de antes, la de la misión).
   const xpMision = (mid) => {
@@ -590,10 +600,10 @@ window.STORE = (function () {
       const P = D.PUNTOS, st = api.stats(pid);
       let { fotos, regalos, reacciones, dias } = st;
       const antesDe = (d) => !hasta || (!!d && d < hasta);
-      let ptsRegalos = live ? s.cache.regalos.filter((g) => g.de === pid && antesDe(arDia(g.creado))).reduce((t, g) => t + ptsRegalo(g.item), 0) : regalos * P.regalos;
+      let ptsReg = live ? ptsRegalos(s.cache.regalos.filter((g) => g.de === pid && antesDe(arDia(g.creado)))) : regalos * P.regalosAntes;
       if (hasta && !live && pid !== s.me) {
         const r = 0.6 + seeded(pid + hasta)() * 0.4; // demo: un poco menos que ahora
-        [fotos, regalos, reacciones, dias, ptsRegalos] = [fotos, regalos, reacciones, dias, ptsRegalos].map((n) => Math.round(n * r));
+        [fotos, regalos, reacciones, dias, ptsReg] = [fotos, regalos, reacciones, dias, ptsReg].map((n) => Math.round(n * r));
       } else if (hasta) {
         const antes = (d) => !!d && d < hasta;
         const figs = live ? s.cache.figs.filter((x) => x.jugador === pid) : [];
@@ -606,9 +616,9 @@ window.STORE = (function () {
         const days = pid === s.me ? s.days : (((s.cache.players[pid] || {}).datos || {}).days || []);
         dias = days.filter(antes).length;
       }
-      return { fotos, regalos, ptsRegalos, reacciones, dias, pts: fotos * P.fotos + ptsRegalos + reacciones * P.reacciones + dias * P.dias };
+      return { fotos, regalos, ptsRegalos: ptsReg, reacciones, dias, pts: fotos * P.fotos + ptsReg + reacciones * P.reacciones + dias * P.dias };
     },
-    ptsRegalo(id) { return ptsRegalo(id); },
+    ptsDeLista(lista) { return ptsRegalos(lista); },
     // Cuántos puntos sumó pid desde el lunes.
     sumoSemana(pid, lunes) {
       return Math.max(0, api.puntos(pid).pts - api.puntos(pid, lunes || lunesDe(window.SKY.arDate())).pts);
@@ -695,10 +705,11 @@ window.STORE = (function () {
       D.PEOPLE.forEach((p) => { const r = reacDe(p.id)[foto]; if (r && api.vigente(p.id, foto)) (out[r] = out[r] || []).push(p.id); });
       return out;
     },
-    // Con 4 cruces rojas (de 4 personas distintas, puestas a la foto que hay ahora), la foto queda desaprobada.
+    // Con 4 cruces rojas más que ✅ (de personas distintas, puestas a la foto que hay ahora), la foto queda desaprobada.
     desaprobada(pid, mid) {
       if (mid.startsWith('sec-')) return false;
-      return ((api.reacciones(pid + '/' + mid).no) || []).length >= CRUCES;
+      const rs = api.reacciones(pid + '/' + mid);
+      return (rs.no || []).length - (rs.si || []).length >= CRUCES;
     },
     cruces: CRUCES,
     // ---------- cuentas para el wrapped ----------
@@ -878,7 +889,7 @@ window.STORE = (function () {
       if (t) s.ach.capsula = { t, en: new Date().toISOString() }; else delete s.ach.capsula;
       save(); pushMe();
     },
-    // Hora Colonia: quiénes subieron su foto dentro de los 5 minutos (y un poco más, por si tardó en subir).
+    // Hora Colonia: quiénes subieron su foto dentro de la ventana (y un poco más, por si tardó en subir).
     horaQuienes(dia, desde, hasta) {
       const mid = 'hora-' + dia, quienes = new Set();
       (s.cache.figs || []).forEach((f) => { if (f.mision === mid && f.creada) { const t = Date.parse(f.creada); if (t >= desde && t <= hasta) quienes.add(f.jugador); } });
@@ -888,8 +899,9 @@ window.STORE = (function () {
     cobrarHora(dia, desde, hasta) {
       if (!s.me || s.ach['hora:' + dia]) return 0;
       const q = api.horaQuienes(dia, desde, hasta);
-      if (!q.has(s.me) || q.size < D.HORA.minimo) return 0;
-      const c = gana(D.HORA.c);
+      const base = q.has(s.me) ? D.horaDel(dia).premios.reduce((m, [cuantos, pago]) => (q.size >= cuantos ? pago : m), 0) : 0;
+      if (!base) return 0;
+      const c = gana(base);
       s.ach['hora:' + dia] = 1; s.coins += c;
       save(); pushMe();
       return c;

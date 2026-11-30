@@ -16,7 +16,7 @@ window.DATA = (function () {
     { id: 'grego', n: 'Grego', trip: false },
   ];
 
-  // 20 niveles. La curva sube despacio: los primeros salen en días, el 20 pide toda la temporada.
+  // 30 niveles. La curva sube despacio: los primeros salen en días y los últimos diez son cada vez más largos.
   const LEVELS = [
     { xp: 0, n: 'Huevo de tortuga' },
     { xp: 40, n: 'Renacuajo de charco' },
@@ -38,10 +38,21 @@ window.DATA = (function () {
     { xp: 2150, n: 'Neptuno en ojotas' },
     { xp: 2450, n: 'Oráculo de la marea' },
     { xp: 2800, n: 'Colonia definitivo' },
+    { xp: 3200, n: 'Medusa jubilada' },
+    { xp: 3650, n: 'Pirata con obra social' },
+    { xp: 4150, n: 'Caracol con abogado' },
+    { xp: 4700, n: 'Tiburón vegetariano' },
+    { xp: 5300, n: 'Ballena de sobremesa' },
+    { xp: 5950, n: 'Sirena con monotributo' },
+    { xp: 6650, n: 'Holandés arrepentido' },
+    { xp: 7400, n: 'Poseidón en pantuflas' },
+    { xp: 8200, n: 'Leyenda de la lona' },
+    { xp: 9050, n: 'Verano eterno' },
   ];
 
   const SERIES = [
     { id: 'previa', n: 'La previa', d: 'Antes de salir a la ruta' },
+    { id: 'cuenta', n: 'Cuenta regresiva', d: 'Los últimos días antes de la costa' },
     { id: 'dia', n: 'Del día', d: 'Una por día, aparece a la mañana' },
     { id: 'flora', n: 'Flora y fauna', d: 'Lo que vive en la costa' },
     { id: 'morfi', n: 'Golosinas y morfi', d: 'Lo que comemos' },
@@ -53,7 +64,16 @@ window.DATA = (function () {
   // Cada misión se cumple subiendo una foto. Al subirla, queda hecha.
   // Las marcadas "costa" se destraban recién cuando ya estamos allá: COSTA, en hora argentina.
   const COSTA = '2026-12-04T16:00';
+  // Las que tienen "desde" aparecen ese día; "tl" es la consigna para quienes juegan a distancia.
   const MISSIONS = [
+    { id: 'cr-falta', s: 'cuenta', desde: '2026-12-01', xp: 25, t: 'La lista de lo que falta comprar', tl: 'La lista de lo que le falta a tu verano' },
+    { id: 'cr-valija', s: 'cuenta', desde: '2026-12-01', xp: 25, t: 'La valija (o la mochila) a medio armar', tl: 'Un rincón de tu casa convertido en playa' },
+    { id: 'cr-pies', s: 'cuenta', desde: '2026-12-01', xp: 25, t: 'Lo que llevás en los pies en la playa' },
+    { id: 'cr-prenda', s: 'cuenta', desde: '2026-12-02', xp: 25, t: 'La prenda que no puede faltar en la costa', tl: 'Tu prenda más veraniega' },
+    { id: 'cr-cielo', s: 'cuenta', desde: '2026-12-02', xp: 25, t: 'El cielo de hoy, desde donde estés' },
+    { id: 'cr-rico', s: 'cuenta', desde: '2026-12-02', xp: 25, t: 'Algo rico para compartir en la playa', tl: 'Algo rico para la tarde' },
+    { id: 'cr-ultimo', s: 'cuenta', desde: '2026-12-03', xp: 25, t: 'Lo último que hacés en tu casa antes de salir', tl: 'Cómo despedís a quienes viajan (un cartel, una seña, lo que salga)' },
+    { id: 'cr-listo', s: 'cuenta', desde: '2026-12-03', xp: 25, t: 'Todo listo: el bolso cerrado o el auto cargado', tl: 'Tu plan para seguir el viaje de lejos' },
     { id: 'bolso', s: 'previa', t: 'Lo que va en tu bolso', xp: 20 },
     { id: 'golo-ruta', s: 'previa', t: 'La golosina para la ruta', xp: 20 },
     { id: 'playlist', s: 'previa', t: 'El tema que sumás a la playlist del viaje', xp: 20 },
@@ -364,12 +384,14 @@ window.DATA = (function () {
   // roba / robaMonedas: lo que le saca a cada uno de los que estaban cuando se escapa (cosas compradas del altarcito).
   const BARCO = { c: 50, porNivel: 10, s: 1, roba: 2, robaMonedas: 20, item: 'holandes', mision: { id: 'sec-barco', t: 'La colonia después de hundir al Holandés Laburante: foto de todos los que estaban', xp: 40 } };
   // La cola de sirena (Mirar el mar, a solas): si la atrapás, estas monedas (una vez por día).
-  const SIRENA = 250;
+  const SIRENA = 100;
   // Salvavidas de racha: se compra (50 monedas, hasta 2 guardados) y cubre un día sin entrar, como mucho uno por semana.
   const SALVAVIDAS = { p: 50, max: 2, cada: 7 };
-  // Hora Colonia: una vez por día, a una hora al azar entre las 10 y las 21, hay 5 minutos para sacarle una foto a lo que
-  // tenés enfrente. Si la suben 6 o más, cada uno cobra 30 monedas.
-  const HORA = { desde: 600, hasta: 1260, dura: 5, xp: 25, minimo: 6, c: 30, t: 'Lo que tenés enfrente, ahora mismo' };
+  // Hora Colonia: una vez por día, a una hora al azar entre las 18 y las 22, hay media hora para sacarle una foto a lo que
+  // tenés enfrente. Cuanta más gente la sube, más cobra cada uno. Hasta el 30/11 era entre las 10 y las 21, con 5 minutos.
+  const HORA = { desde: 1080, hasta: 1290, dura: 30, xp: 25, premios: [[3, 15], [6, 30], [9, 50]], t: 'Lo que tenés enfrente, ahora mismo' };
+  const HORA_ANTES = { hastaDia: '2026-11-30', desde: 600, hasta: 1260, dura: 5, premios: [[6, 30]] };
+  const horaDel = (dia) => (dia <= HORA_ANTES.hastaDia ? Object.assign({}, HORA, HORA_ANTES) : HORA);
   // Cápsula del tiempo: se escribe del 6 al 9/12 y se abre el 10/1, el día que cierra el capítulo.
   const CAPSULA = { desde: '2026-12-06', hasta: '2026-12-09', abre: '2027-01-10' };
   // Premios Colonia: al volver del viaje se vota (del 9 al 15/12) y el 16/12 salen los ganadores, que cobran 100 monedas.
@@ -399,13 +421,15 @@ window.DATA = (function () {
   const REAC_PAGA = { c: 1, tope: 20 };
   // Cuántas veces se puede cambiar la foto de una misión (al cambiarla, las reacciones se vuelven a poner).
   const CAMBIOS_FOTO = 3;
-  // Viento a favor: la mitad de abajo de la tabla (por puntos) gana el doble de monedas y de experiencia.
-  const VIENTO = { x: 2 };
+  // Viento a favor, por escalones de la tabla (por puntos): los tres últimos ganan el doble de monedas y de experiencia, y
+  // los cuatro siguientes, una vez y media.
+  const VIENTO = { ultimos: 3, x: 2, siguientes: 4, y: 1.5 };
   // Puntos de participación: la tabla y el podio de Colonia. Cada foto 3, cada reacción y cada día que entraste 1, y cada
-  // regalo según lo que cuesta: 1 punto cada 25 monedas, como mínimo 2 (un helicóptero de 900, 36). La experiencia es aparte
-  // (el nivel): regalar da 1 XP cada 2 monedas, que en la tabla pesaba tanto que ganaba quien más gastaba, no quien más participaba.
-  const PUNTOS = { fotos: 3, regalos: 2, monedasRegalo: 25, reacciones: 1, dias: 1 };
-  const puntosRegalo = (p) => Math.max(PUNTOS.regalos, Math.round((p || 0) / PUNTOS.monedasRegalo));
+  // regalo según lo que cuesta: 1 punto cada 25 monedas, como mínimo 1 (un helicóptero de 900, 36), y de cada día cuentan los
+  // 5 de más puntos. Los de antes del 1/12 quedan como eran (mínimo 2 y cuentan todos). La experiencia es aparte (el nivel):
+  // regalar da 1 XP cada 2 monedas, que en la tabla pesaba tanto que ganaba quien más gastaba, no quien más participaba.
+  const PUNTOS = { fotos: 3, regalos: 1, regalosAntes: 2, porDia: 5, desde: '2026-12-01', monedasRegalo: 25, reacciones: 1, dias: 1 };
+  const puntosRegalo = (p, dia) => Math.max(dia && dia < PUNTOS.desde ? PUNTOS.regalosAntes : PUNTOS.regalos, Math.round((p || 0) / PUNTOS.monedasRegalo));
   // La semana: se cierra el domingo a la noche; el lunes cobran los 3 primeros de la tabla (puntos) y quien más sumó en la semana.
   const SEMANA = { desde: '2026-11-23', premios: [100, 60, 40], mejoro: 50 };
   // Martes de liquidación: el kiosco (y los lotes) al 30% menos. Lo que se compra rebajado se vende al 80% de lo que se pagó.
@@ -612,5 +636,5 @@ window.DATA = (function () {
   // Fotos subidas durante la beta (persona, misión, fecha). Las de misiones secretas no van acá.
   const VESTIGIOS = [['rochi', 'dia-2026-11-17', '17/11'], ['nico', 'dia-2026-11-17', '17/11'], ['nico', 'flor', '18/11'],
     ['jero', 'dia-2026-11-18', '18/11'], ['rochi', 'selfie-nueva', '18/11'], ['viqui', 'dia-2026-11-18', '18/11']];
-  return { CAMBIOS_FOTO, SUELDO, REAC_PAGA, VIENTO, PUNTOS, puntosRegalo, SEMANA, MARTES, DESAFIOS, precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
+  return { CAMBIOS_FOTO, SUELDO, REAC_PAGA, VIENTO, PUNTOS, puntosRegalo, SEMANA, MARTES, DESAFIOS, precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, horaDel, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
 })();
