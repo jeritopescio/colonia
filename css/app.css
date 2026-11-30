@@ -307,6 +307,9 @@ body.fantasma.relampaguea #sky .personita svg { filter: brightness(1.05) saturat
 #sky .barco-fantasma.apunta .aro { opacity: 1; animation: aro .9s ease-in-out infinite alternate; }
 @keyframes aro { from { transform: translate(-50%, -50%) scale(.96); } to { transform: translate(-50%, -50%) scale(1.05); } }
 #sky .barco-fantasma .vista { transition: opacity 1.05s linear, transform 1.05s linear, rotate 1.2s ease-in-out; }
+/* desde el nivel 4 se mueve cuadro a cuadro: sin transición */
+#sky .barco-fantasma.bravo { transition: opacity 4s ease-in-out; transform-origin: 50% 100%; }
+#sky .barco-fantasma.bravo .vista { transition: rotate 1.2s ease-in-out; }
 #sky .barco-fantasma.herido-1 .vista { rotate: -3deg; }
 #sky .barco-fantasma.herido-2 .vista { rotate: -7deg; }
 #sky .barco-fantasma .risa-barco { position: absolute; left: 50%; top: 18%; font-size: 30px; line-height: 1; transform: translateX(-50%); pointer-events: none; animation: risa 1.6s ease-out forwards; }
@@ -343,6 +346,14 @@ body.fantasma.relampaguea #sky .personita svg { filter: brightness(1.05) saturat
 #sky .personita .mareo { position: absolute; left: 50%; bottom: calc(100% + 2px); font-size: 14px; line-height: 1; pointer-events: none; animation: mareo .9s linear infinite; }
 @keyframes mareo { from { transform: translateX(-50%) rotate(0); } to { transform: translateX(-50%) rotate(360deg); } }
 #sky .personita.mareada .susto { display: none; }
+/* atrapado (desde el nivel 4): hay que tocar su personita hasta llenar la barrita */
+#sky .personita .lib { position: absolute; left: 50%; bottom: calc(100% + 18px); width: 46px; height: 8px; transform: translateX(-50%); border-radius: 99px; background: #2b2738; border: 1.5px solid #fff2c8; overflow: hidden; pointer-events: none; }
+#sky .personita .lib i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(180deg, #fff2c8, #ffc857); transition: width .15s linear; }
+#sky .personita .lib-n { position: absolute; left: 50%; bottom: calc(100% + 28px); transform: translateX(-50%); font-family: var(--display); font-size: .72rem; line-height: 1; white-space: nowrap; color: #fff2c8; text-shadow: 0 0 3px #1d1a2b, 0 1px 2px #1d1a2b; pointer-events: none; }
+#sky .personita.sacude svg { animation: sacude-lib .12s linear; }
+@keyframes sacude-lib { 50% { translate: 2px 0; } }
+.mareo-yo .lib-yo { display: block; position: relative; height: 10px; margin: 8px 0 6px; border-radius: 99px; background: #2b2738; border: 1.5px solid #fff2c8; overflow: hidden; }
+.mareo-yo .lib-yo i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(180deg, #fff2c8, #ffc857); transition: width .2s linear; }
 #sky .personita.mareada svg { rotate: 12deg; transform-origin: 50% 100%; }
 .mareo-yo { position: absolute; left: 50%; top: 33%; transform: translate(-50%, -50%); padding: 12px 20px; border-radius: 16px; background: color-mix(in srgb, #1d1a2b 80%, transparent); color: #fff2c8; font-family: var(--display); font-size: 1.1rem; text-align: center; pointer-events: none; animation: entra-mareo .3s ease-out; }
 @keyframes entra-mareo { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }
@@ -401,9 +412,11 @@ body.fantasma #sky .lujo-mar .cuerpo { filter: brightness(.42); }
 #sky .velero-mar.izq .cuerpo { animation-name: meceo-velero-izq; }
 @keyframes meceo-velero { 50% { transform: rotate(2.5deg); } }
 @keyframes meceo-velero-izq { from, to { transform: scaleX(-1); } 50% { transform: scaleX(-1) rotate(2.5deg); } }
-#sky .faro-mar .haz { position: absolute; left: 50%; top: 9%; width: 900%; height: 140%; transform-origin: 0 50%; opacity: 0; pointer-events: none;
+/* la linterna está al 16,8% del alto del dibujo: ahí va el centro del haz (mide 140% del alto, así que arranca 70% más arriba) */
+#sky .faro-mar .haz { position: absolute; left: 50%; top: -53.2%; width: 900%; height: 140%; transform-origin: 0 50%; opacity: 0; pointer-events: none;
   background: linear-gradient(90deg, rgba(255, 244, 190, .55), rgba(255, 244, 190, 0) 85%); clip-path: polygon(0 46%, 100% 0, 100% 100%, 0 54%); }
 #sky .faro-mar.noche .haz { opacity: 1; animation: barre-faro 7s ease-in-out infinite alternate; }
+#sky .faro-mar.noche::after { content: ""; position: absolute; left: 50%; top: 16.8%; width: 20px; height: 20px; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 246, 205, .95), rgba(255, 232, 150, .5) 45%, rgba(255, 232, 150, 0)); pointer-events: none; }
 @keyframes barre-faro { from { transform: rotate(165deg); } to { transform: rotate(200deg); } }
 #sky .heli-mar { top: 22%; width: 64px; z-index: 6; animation: cruza-heli 14s linear both; }
 #sky .heli-mar .cuerpo { transform: scaleX(-1); animation: bambolea .9s ease-in-out infinite alternate; }

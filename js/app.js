@@ -2387,7 +2387,7 @@
     const alto = (e) => 1 - e.clientY / innerHeight, lado = (e) => (e.clientX / innerWidth) * 2 - 1, equis = (e) => e.clientX / innerWidth;
     capa.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
-      if (tocarSirena(e.clientX, e.clientY) || tocarBarco(e.clientX, e.clientY) || tocarPelota(e.clientX, e.clientY) || tocarHeladerita(e.clientX, e.clientY) || tocarMascota(e.clientX, e.clientY)
+      if (tocarSirena(e.clientX, e.clientY) || tocarAtrapado(e.clientX, e.clientY) || tocarBarco(e.clientX, e.clientY) || tocarPelota(e.clientX, e.clientY) || tocarHeladerita(e.clientX, e.clientY) || tocarMascota(e.clientX, e.clientY)
         || tocarPaquete(e.clientX, e.clientY) || tocarCatalejo(e.clientX, e.clientY) || tocarChozita(e.clientX, e.clientY) || tocarCofre(e.clientX, e.clientY)
         || tocarCastillo(e.clientX, e.clientY) || tocarPaleta(e.clientX, e.clientY) || tocarBanana(e.clientX, e.clientY)) return; // la cola de sirena, el barco con el aro o una mascota
       if (tocarPersonita(e.clientX, e.clientY)) return; // a una personita se la toca para sentarse o saludar, no suena
@@ -2928,7 +2928,7 @@
       publicar(escena.get(yoEnElMar()));
       // quien llega con la pelea empezada se suma: le mando la hora, la vida y cuánto le pegué hasta ahora
       const f = fantasma;
-      if (f && f.inicio && !f.hundido && !f.escapo) { S.enviarMar({ t: 'pelea', pi: f.inicio, vm: f.vm, nv: f.nv, pe: f.perros, ga: f.gatos }); if (f.mios) S.enviarMar({ t: 'golpes', pi: f.inicio, vm: f.vm, n: f.mios }); }
+      if (f && f.inicio && !f.hundido && !f.escapo) { S.enviarMar({ t: 'pelea', pi: f.inicio, vm: f.vm, nv: f.nv, pe: f.perros, ga: f.gatos }); if (f.mios) S.enviarMar({ t: 'golpes', pi: f.inicio, vm: f.vm, n: f.mios }); if (f.yoAtrapado) S.enviarMar({ t: 'mareo', pi: f.inicio, h: f.yoAtrapado.h, n: f.yoAtrapado.n }); }
       return;
     }
     if (!fantasma && (m.t === 'pelea' || m.t === 'golpes' || (m.t === 'estado' && m.pi != null))) unirsePelea(m);
@@ -2942,6 +2942,10 @@
     if (m.t === 'pelota') { toqueDeOtro(m.de, m); return; }
     if (m.t === 'pelea') { adoptarPelea(m.pi, m.vm, m.nv, m.pe, m.ga); return; }
     if (m.t === 'golpes') { golpesDe(m.de, m.pi, m.vm, m.n); return; }
+    if (m.t === 'mareo') { atrapadoDe(m.de, m.pi, m.h, m.n); return; }
+    if (m.t === 'libera') { const f = fantasma; if (f && f.yoAtrapado && m.a === yoEnElMar() && m.h === f.yoAtrapado.h) f.yoAtrapado.por[m.de] = Math.max(f.yoAtrapado.por[m.de] || 0, Math.min(LIBERAR, +m.n || 0)); return; }
+    if (m.t === 'libre') { if (fantasma && fantasma.rg && fantasma.rg.bravo && !fantasma.hundido && mareado(fantasma, m.de)) soltaron(fantasma, m.de); return; }
+    if (m.t === 'atrapados') { const f = fantasma; if (f && f.rg && f.rg.bravo && f.yoAtrapado && Math.abs(m.pi - f.inicio) <= 30000) escaparse(f, true); return; }
     if (m.t === 'hundido') { if (fantasma && fantasma.inicio && Math.abs(m.pi - fantasma.inicio) <= 30000) hundir(); return; }
     if (m.t === 'estado' && m.pi != null) adoptarPelea(m.pi, m.vm, m.nv);
     const my = m.y != null ? m.y : 73.5; // las versiones viejas no mandan la profundidad
@@ -3913,7 +3917,8 @@
   // Con menos de 12 segundos por delante, no: no llegás a pegarle y te podría robar.
   function unirsePelea(m) {
     const ahora = Date.now(), hoy = SKY.arDate();
-    if (fantasma || m.pi == null || !m.vm || ahora > m.pi + PELEA - 12000 || m.pi - ahora > 15000 || echadoHoy === hoy || perdidoHoy === hoy || S.hundioHoy() || S.perdioHoy()) return;
+    const dura = duraDe(m.nv != null ? m.nv : NIVEL_PRUEBA != null ? NIVEL_PRUEBA : S.nivelBarco());
+    if (fantasma || m.pi == null || !m.vm || ahora > m.pi + dura - 12000 || m.pi - ahora > 15000 || echadoHoy === hoy || perdidoHoy === hoy || S.hundioHoy() || S.perdioHoy()) return;
     llegaFantasma(m);
   }
   function llegaFantasma(con) {
@@ -3944,7 +3949,10 @@
     if (capa) {
       const p = document.createElement('div');
       p.className = 'pista-mar pista-barco';
-      p.innerHTML = '¡El <b>Holandés Laburante</b> viene a llevarse las vacaciones! Cuando arranque, toquen el barco todos, lo más rápido que puedan: tienen un minuto. Si se escapa, les roba.';
+      const nvp = con && con.nv != null ? con.nv : NIVEL_PRUEBA != null ? NIVEL_PRUEBA : S.nivelBarco();
+      p.innerHTML = nvp >= BRAVO
+        ? `¡Vuelve el <b>Holandés Laburante</b>, y viene bravo! Dura 2 minutos y se mueve. A quien le da el cañón queda atrapado: suéltenlo tocando su personita ${LIBERAR} veces entre todos. Si los atrapa a todos, se escapa.`
+        : '¡El <b>Holandés Laburante</b> viene a llevarse las vacaciones! Cuando arranque, toquen el barco todos, lo más rápido que puedan: tienen un minuto. Si se escapa, les roba.';
       capa.appendChild(p);
       setTimeout(() => p.classList.add('fuera'), 8000); setTimeout(() => p.remove(), 9500);
       const bb = document.createElement('div');
@@ -3971,7 +3979,7 @@
       n.classList.add('se-va'); n.classList.remove('ve');
       setTimeout(() => n.remove(), 4200);
     });
-    document.querySelectorAll('#sky .personita').forEach((el) => { el.classList.remove('asustada', 'mareada'); el.querySelectorAll('.susto, .grito, .mareo, .blanco').forEach((s) => s.remove()); });
+    document.querySelectorAll('#sky .personita').forEach((el) => { el.classList.remove('asustada', 'mareada'); el.querySelectorAll('.susto, .grito, .mareo, .blanco, .lib, .lib-n').forEach((s) => s.remove()); });
     if (!ya) revisarAgua();
   }
   // Tu personita (y las de prueba del modo demo): se levanta y se queda parada, mirando el mar.
@@ -3986,15 +3994,29 @@
       if (!p.el.querySelector('.susto')) { const s = document.createElement('span'); s.className = 'susto'; s.textContent = '❗'; s.setAttribute('aria-hidden', 'true'); p.el.appendChild(s); }
     });
   }
+  // Dónde está el barco (x en %), hacia dónde mira (0 derecha, 1 de frente, 2 izquierda) y su tamaño. En los bravos, durante
+  // la pelea va y viene rápido y a los tirones, y se acerca y se aleja; sale de la hora de la pelea, así que en todos los
+  // celus está en el mismo lugar. Cuando termina, se queda donde estaba.
+  function posBarco(t) {
+    const f = fantasma, calma = { x: xBarco(t), f: vistaBarco(t), k: 1 };
+    if (!f || !f.rg || !f.rg.bravo || !f.inicio) return calma;
+    const u = Math.min(t, f.tFin || Infinity, f.inicio + f.rg.dura) - f.inicio;
+    if (u < 0) return calma;
+    const a = (2 * Math.PI * u) / (9000 - 500 * Math.min(4, f.nv - BRAVO)), th = a + 0.9 * Math.sin(a * 2.7), entra = suave(Math.min(1, u / 2500));
+    const x = 50 + 26 * Math.sin(th), v = Math.cos(th) * (1 + 2.43 * Math.cos(a * 2.7)); // v > 0: va hacia la derecha
+    return { x: calma.x + (x - calma.x) * entra, f: calma.f + (1 - Math.max(-1, Math.min(1, v / 0.9)) - calma.f) * entra, k: 1 - 0.13 * entra * (1 + Math.sin(u / 2100)) };
+  }
   // El barco va y viene por el horizonte (mirando para donde va); la nube negra lo sigue, unos segundos atrás.
   function moverBarco(primera) {
     const b = deFantasma('barco-fantasma'), n = deFantasma('nube-negra'), r = deFantasma('rayo'), t = Date.now();
     if (!b) return;
     if (primera) [b, n].forEach((el) => el && (el.style.transition = 'none'));
-    b.style.left = xBarco(t).toFixed(2) + '%';
+    const pb = posBarco(t);
+    b.style.left = pb.x.toFixed(2) + '%';
+    if (b.classList.contains('bravo')) b.style.transform = `translate(-50%, -100%) scale(${pb.k.toFixed(3)})`;
     // f: 0 de costado hacia la derecha, 1 de frente, 2 de costado hacia la izquierda. El de costado se va angostando
     // (como si girara) hasta el ancho del de frente, y ahí se funden.
-    const f = vistaBarco(t), [der, frente, izq] = b.querySelectorAll('.vista'), angosto = (k) => 1 - (1 - ANCHO_FRENTE) * suave(Math.min(1, Math.max(0, k)));
+    const f = pb.f, [der, frente, izq] = b.querySelectorAll('.vista'), angosto = (k) => 1 - (1 - ANCHO_FRENTE) * suave(Math.min(1, Math.max(0, k)));
     const pone = (v, op, sx) => { v.style.opacity = Math.min(1, Math.max(0, op)).toFixed(2); v.style.transform = `translateX(-50%) scaleX(${sx.toFixed(3)})`; };
     pone(der, (1 - f) / 0.45, angosto(f));
     pone(frente, 1 - Math.abs(f - 1) / 0.45, 1);
@@ -4053,11 +4075,22 @@
   // quedan siguen. Las mascotas ayudan: cada perro le muerde medio punto por segundo y cada gato atrasa medio segundo los
   // cañonazos (como mucho, un segundo y medio).
   // Cada vez que lo hunden vuelve un nivel más fuerte (el nivel es en cuántos días distintos lo hundieron): más vida por
-  // persona, cañonazos más seguidos, mareos más largos y, desde el nivel 4, de a dos. Después del nivel 10 ya no sube. Con
+  // persona, cañonazos más seguidos y mareos más largos; desde el nivel 4 se pone bravo (ver abajo). Después del nivel 10 ya no sube. Con
   // 6 personas, cada una tiene que pegarle unas 3 veces por segundo en el nivel 1 y unas 5,5 en el nivel 10. El cielo se
   // pone más rojo y la arena más negra a medida que sube.
-  const PELEA = 60000, PREVIA = 7000, AVISA_TIRO = 1600, TOQUE_MIN = 110, NIVEL_TOPE = 10;
-  const reglas = (nv) => { const n = Math.min(nv, NIVEL_TOPE); return { vidaPor: 160 + 8 * n, cada: Math.max(9000, 15000 - 600 * n), mareo: Math.min(7000, 5000 + 250 * n), dobles: n >= 4 }; };
+  // Desde el nivel 4 se pone bravo: dura 2 minutos, el barco se mueve rápido y los cañonazos atrapan. A quien le da no puede
+  // pegar hasta que los demás junten 100 toques sobre su personita (entre todos); no se suelta solo, y si los atrapa a todos,
+  // se escapa. Tira seguido (más seguido cuanta más gente). Números ajustados con una simulación y con los toques reales del
+  // grupo (unos 3 por segundo): con 6 personas que se ayudan sale más o menos la mitad de las veces; si nadie libera, casi nunca.
+  const PREVIA = 7000, AVISA_TIRO = 1600, TOQUE_MIN = 110, NIVEL_TOPE = 10, BRAVO = 4, LIBERAR = 100;
+  const duraDe = (nv) => (nv >= BRAVO ? 120000 : 60000);
+  const reglas = (nv) => {
+    const n = Math.min(nv, NIVEL_TOPE), b = n - BRAVO;
+    return b >= 0 ? { bravo: true, dura: duraDe(n), vidaPor: 120 + 5 * b, cada: Math.max(6000, 9000 - 500 * b), mareo: 0, dobles: false }
+      : { bravo: false, dura: duraDe(n), vidaPor: 160 + 8 * n, cada: Math.max(9000, 15000 - 600 * n), mareo: Math.min(7000, 5000 + 250 * n), dobles: false };
+  };
+  // Cada cuánto tira: en los bravos, según cuánta gente arrancó la pelea (sale de la vida total, que es la misma en todos los celus).
+  const cadaDe = (f) => (f.rg.bravo ? Math.max(4500, Math.round((f.rg.cada * Math.pow(FANTASMA_MIN / Math.max(FANTASMA_MIN, Math.round(f.vm / f.rg.vidaPor)), 0.8)) / 100) * 100) : f.rg.cada);
   const NIVEL_PRUEBA = PROTO && /[?&]nivel=\d+/.test(location.search) ? +location.search.match(/[?&]nivel=(\d+)/)[1] : null; // para probar
   let perdidoHoy = ''; // el día en que se escapó desde este celu (por si los datos de los demás tardan en llegar)
   const nombreMar = (pid) => (person(pid) || { n: pid }).n;
@@ -4067,13 +4100,14 @@
     f.nv = nv; f.perros = perros || 0; f.gatos = gatos || 0;
     f.rg = reglas(nv); f.rg.cada += Math.min(1500, 500 * f.gatos);
   }
-  const mordidas = (f) => Math.floor((f.perros || 0) * 0.5 * Math.min(PELEA, Math.max(0, Date.now() - f.inicio)) / 1000);
+  const mordidas = (f) => Math.floor((f.perros || 0) * 0.5 * Math.min(f.rg.dura, Math.max(0, Date.now() - f.inicio)) / 1000);
   function armarPelea(f, con) {
     const nv = con && con.nv != null ? con.nv : NIVEL_PRUEBA != null ? NIVEL_PRUEBA : S.nivelBarco();
     const ms = [...document.querySelectorAll('#sky .mascota-mar')].map((el) => D.MASCOTAS[el.dataset.m]);
     fijarReglas(f, nv, con && con.pe != null ? con.pe : ms.filter((t) => t === 'perro').length, con && con.ga != null ? con.ga : ms.filter((t) => t === 'gato').length);
     Object.assign(f, { inicio: Math.ceil((Date.now() + PREVIA) / 5000) * 5000, vm: f.rg.vidaPor * Math.max(FANTASMA_MIN, escena.size), golpes: {}, mios: 0, enviados: 0,
-      ultimoEnvio: 0, ultimoToque: 0, ultimoSacudon: 0, ultimaPelea: 0, msgHasta: 0, mareados: {}, tiros: new Set(), prueba: {}, pulsoT: Date.now() });
+      ultimoEnvio: 0, ultimoToque: 0, ultimoSacudon: 0, ultimaPelea: 0, msgHasta: 0, mareados: {}, tiros: new Set(), prueba: {}, pulsoT: Date.now(),
+      lib: {}, yoAtrapado: null, todosDesde: 0 });
     if (con) { f.inicio = con.pi; f.vm = con.vm; f.incompleta = con.pe == null; } // se suma a una que ya estaba
     else S.enviarMar({ t: 'pelea', pi: f.inicio, vm: f.vm, nv: f.nv, pe: f.perros, ga: f.gatos });
     f.reloj = setInterval(() => pulso(f), 150);
@@ -4093,7 +4127,7 @@
     const f = fantasma;
     if (!f || !f.inicio || f.hundido || f.escapo || pi == null) return;
     // más de 30 s de diferencia: solo si la otra sigue en curso y yo todavía no le pegué (entré tarde y me armé una mía)
-    const tarde = pi < f.inicio && !f.mios && Date.now() < pi + PELEA;
+    const tarde = pi < f.inicio && !f.mios && Date.now() < pi + duraDe(nv != null ? nv : f.nv);
     if (Math.abs(pi - f.inicio) > 30000 && !tarde) return;
     if (f.incompleta && pi === f.inicio && pe != null) { f.incompleta = false; fijarReglas(f, nv != null ? nv : f.nv, pe, ga); pintarNivel(); }
     if (pi < f.inicio || (pi === f.inicio && vm > f.vm)) {
@@ -4108,21 +4142,141 @@
     f.pulsoT = ahora;
     if (f.mios !== f.enviados && ahora - f.ultimoEnvio >= 300) { f.enviados = f.mios; f.ultimoEnvio = ahora; S.enviarMar({ t: 'golpes', pi: f.inicio, vm: f.vm, n: f.mios }); }
     if (!f.arranco && ahora >= f.inicio) { f.arranco = true; avisoBarra('¡AHORA! ¡Toquen el barco!', 2400); INICIO.aviso(); }
-    for (let k = 1; k * f.rg.cada < PELEA; k++) {
-      const tt = f.inicio + k * f.rg.cada;
+    if (f.rg.bravo) pulsoBravo(f, ahora);
+    if (fantasma !== f || f.escapo) return;
+    for (let k = 1, cada = cadaDe(f); k * cada < f.rg.dura; k++) {
+      const tt = f.inicio + k * cada;
       if (!f.tiros.has(k) && ahora >= tt - AVISA_TIRO && ahora < tt + 2000) { f.tiros.add(k); apuntar(f, k, tt); }
     }
     if (!S.live) golpesDePrueba(f, ahora, dt);
     pintarBarra();
     if (vidaDe(f) <= 0) ganar(f);
-    else if (ahora >= f.inicio + PELEA + 900) escaparse(f);
+    else if (ahora >= f.inicio + f.rg.dura + 900) escaparse(f);
+  }
+  // Lo propio de los bravos, en cada pulso: el barco se mueve, quien está atrapado avisa (y cuánto lo ayudaron), se mandan mis
+  // toques para liberar, se dibujan las barritas y, si los atrapó a todos, se escapa.
+  function pulsoBravo(f, ahora) {
+    if (ahora >= f.inicio && !f.raf) { const b = deFantasma('barco-fantasma'); if (b) b.classList.add('bravo'); animarBravo(f); }
+    if (f.raf) moverBarco(); // por si el celu no está dibujando cuadros
+    const a = f.yoAtrapado, yo = yoEnElMar();
+    if (a) {
+      a.n = Object.values(a.por).reduce((t, n) => t + n, 0);
+      if (a.n >= LIBERAR) liberarme(f);
+      else if (ahora - a.avise > (a.n !== a.dije ? 400 : 1300)) { a.avise = ahora; a.dije = a.n; S.enviarMar({ t: 'mareo', pi: f.inicio, h: a.h, n: a.n }); }
+    }
+    Object.entries(f.lib).forEach(([pid, l]) => {
+      if (l.h && l.mios && l.mios !== l.mande && ahora - (l.mandeT || 0) >= 300) { l.mande = l.mios; l.mandeT = ahora; S.enviarMar({ t: 'libera', pi: f.inicio, a: pid, h: l.h, n: l.mios }); }
+    });
+    pintarAtrapados(f);
+    const ids = [...escena.keys()], confirmado = (id) => (id === yo ? !!f.yoAtrapado : mareado(f, id) && !!(f.lib[id] && f.lib[id].h));
+    if (ahora > f.inicio && ids.length && ids.every(confirmado)) {
+      if (!f.todosDesde) { f.todosDesde = ahora; avisoBarra('¡Los atrapó a todos!', 4000); } else if (ahora - f.todosDesde > 3000) { S.enviarMar({ t: 'atrapados', pi: f.inicio }); escaparse(f, true); }
+    } else f.todosDesde = 0;
+  }
+  function animarBravo(f) {
+    if (fantasma !== f || f.hundido || f.escapo) return;
+    moverBarco();
+    f.raf = requestAnimationFrame(() => animarBravo(f));
+  }
+  // La barrita arriba de cada atrapado (cuánto falta para soltarlo) y, si me atraparon a mí, el cartel con la mía.
+  function pintarAtrapados(f) {
+    const yo = yoEnElMar();
+    escena.forEach((p) => {
+      const si = mareado(f, p.pid), n = p.pid === yo ? (f.yoAtrapado || { n: 0 }).n : f.lib[p.pid] ? (f.lib[p.pid].n || 0) + (p.falsa ? 0 : Math.max(0, (f.lib[p.pid].mios || 0) - (f.lib[p.pid].base || 0))) : 0; // lo que dijo su celu más lo mío que todavía no contó
+      let bar = p.el.querySelector('.lib');
+      if (!si) {
+        if (bar) { p.el.classList.remove('mareada'); p.el.querySelectorAll('.lib, .lib-n, .mareo').forEach((x) => x.remove()); }
+        return;
+      }
+      if (!bar) {
+        p.el.classList.add('mareada');
+        if (!p.el.querySelector('.mareo')) { const m = document.createElement('span'); m.className = 'mareo'; m.textContent = '💫'; m.setAttribute('aria-hidden', 'true'); p.el.appendChild(m); }
+        bar = document.createElement('span'); bar.className = 'lib'; bar.innerHTML = '<i></i>'; bar.setAttribute('aria-hidden', 'true'); p.el.appendChild(bar);
+        const t = document.createElement('span'); t.className = 'lib-n'; t.setAttribute('aria-hidden', 'true'); p.el.appendChild(t);
+      }
+      const v = Math.min(LIBERAR, n);
+      bar.firstChild.style.width = `${Math.round((100 * v) / LIBERAR)}%`;
+      p.el.querySelector('.lib-n').textContent = `${v}/${LIBERAR}`;
+    });
+    const cartel = document.querySelector('.mareo-yo');
+    if (cartel && f.yoAtrapado) { const v = Math.min(LIBERAR, f.yoAtrapado.n); cartel.querySelector('b').textContent = `${v}/${LIBERAR}`; cartel.querySelector('.lib-yo i').style.width = `${Math.round((100 * v) / LIBERAR)}%`; }
+  }
+  // Me atraparon: aviso a los demás y quedo esperando que me suelten.
+  function atraparme(f) {
+    if (f.yoAtrapado) return;
+    const yo = yoEnElMar(), capa = document.querySelector('.mirar-capa');
+    f.yoAtrapado = { h: Date.now(), por: {}, n: 0, dije: 0, avise: Date.now() };
+    f.mareados[yo] = Infinity;
+    S.enviarMar({ t: 'mareo', pi: f.inicio, h: f.yoAtrapado.h, n: 0 });
+    S.contar('mar.atrapado');
+    if (navigator.vibrate) navigator.vibrate([90, 60, 160]);
+    if (!capa) return;
+    capa.querySelectorAll('.mareo-yo').forEach((n) => n.remove());
+    const el = document.createElement('div');
+    el.className = 'mareo-yo';
+    el.innerHTML = `💫 ¡Te atrapó el Holandés!<b>0/${LIBERAR}</b><span class="lib-yo"><i></i></span><span>que los demás toquen tu personita para soltarte</span>`;
+    capa.appendChild(el);
+  }
+  function liberarme(f) {
+    const yo = yoEnElMar(), p = escena.get(yo);
+    if (!f.yoAtrapado) return;
+    S.enviarMar({ t: 'libre', pi: f.inicio, h: f.yoAtrapado.h });
+    f.yoAtrapado = null; delete f.mareados[yo];
+    document.querySelectorAll('.mareo-yo').forEach((n) => n.remove());
+    if (p) { corazon(p); saludar(p); }
+    avisoBarra('¡Te soltaron! ¡A pegarle!', 1800);
+    SONIDO.si();
+    if (navigator.vibrate) navigator.vibrate(40);
+  }
+  function soltaron(f, pid) {
+    const p = escena.get(pid), l = f.lib[pid];
+    if (l && l.mios) S.contar('mar.liberados');
+    delete f.mareados[pid]; delete f.lib[pid];
+    if (p && p.el.isConnected) { corazon(p); globito(p, '¡Gracias!'); }
+    avisoBarra(`¡Soltaron a ${nombreMar(pid)}!`, 1600);
+  }
+  // Otro quedó atrapado (o sigue): cuánto lo ayudaron hasta ahora. Si deja de avisar unos segundos, se da por suelto.
+  function atrapadoDe(pid, pi, h, n) {
+    const f = fantasma;
+    if (!f || !f.rg || !f.rg.bravo || f.hundido || f.escapo || Math.abs(pi - f.inicio) > 30000) return;
+    const l = f.lib[pid] || (f.lib[pid] = { h: 0, n: 0, mios: 0 });
+    if (l.h && l.h !== h) Object.assign(l, { n: 0, mios: 0, mande: 0, base: 0 });
+    l.h = h; l.n = Math.max(l.n || 0, n || 0); l.base = l.mande || 0;
+    f.mareados[pid] = Date.now() + 6000;
+  }
+  function tocarAtrapado(x, y) {
+    const f = fantasma, yo = yoEnElMar();
+    if (!f || !f.inicio || !f.rg || !f.rg.bravo || f.hundido || f.escapo) return false;
+    const p = [...escena.values()].find((q) => q.pid !== yo && mareado(f, q.pid) && dentro(q.el, x, y, 18));
+    if (!p) return false;
+    const ahora = Date.now();
+    if (mareado(f, yo)) { chispas(x, y, 3, ['#8a8499', '#c9c4d6']); return true; }
+    if (ahora - f.ultimoToque < TOQUE_MIN) return true;
+    f.ultimoToque = ahora;
+    const l = f.lib[p.pid] || (f.lib[p.pid] = { h: 0, n: 0, mios: 0 });
+    l.mios = (l.mios || 0) + 1;
+    if (p.falsa) l.n = (l.n || 0) + 1;
+    chispas(x, y, 4, ['#ffe39a', '#fff2c8', '#ffc857']);
+    INICIO.golpe();
+    p.el.classList.remove('sacude'); void p.el.offsetWidth; p.el.classList.add('sacude');
+    pintarAtrapados(f);
+    return true;
   }
   // En el modo demo, las personitas de prueba también le pegan: cada una a su ritmo (de 2,4 a 4,6 toques por segundo), y
   // cada tanto alguna se distrae unos segundos.
   function golpesDePrueba(f, ahora, dt) {
-    if (ahora < f.inicio || ahora >= f.inicio + PELEA) return;
+    if (ahora < f.inicio || ahora >= f.inicio + f.rg.dura) return;
+    // en los bravos, la mitad de los que pueden sueltan a quien está atrapado
+    const yo = yoEnElMar(), preso = f.rg.bravo && (f.yoAtrapado ? yo : [...escena.values()].filter((p) => p.falsa && mareado(f, p.pid)).map((p) => p.pid)[0]);
+    if (preso && preso !== yo && f.lib[preso] && f.lib[preso].n >= LIBERAR) { soltaron(f, preso); return; }
     escena.forEach((p) => {
       if (!p.falsa || mareado(f, p.pid) || hash(p.pid + Math.floor((ahora - f.inicio) / 6000)) % 5 === 0) return;
+      if (preso && hash(p.pid + Math.floor(ahora / 5000)) % 2) {
+        p.ayuda = (p.ayuda || 0) + 3.4 * dt / 1000;
+        const n = Math.floor(p.ayuda); p.ayuda -= n;
+        if (preso === yo) f.yoAtrapado.por[p.pid] = (f.yoAtrapado.por[p.pid] || 0) + n; else if (f.lib[preso]) f.lib[preso].n += n;
+        return;
+      }
       f.prueba[p.pid] = (f.prueba[p.pid] || 0) + (2.4 + ((hash(p.pid) % 100) / 100) * 2.2) * dt / 1000;
       golpesDe(p.pid, f.inicio, f.vm, Math.floor(f.prueba[p.pid]));
     });
@@ -4137,15 +4291,16 @@
     f.golpes[pid] = n;
     const p = escena.get(pid), ahora = Date.now();
     if (p && p.el.isConnected && ahora - (p.chispaGolpe || 0) > 450) { p.chispaGolpe = ahora; const r = p.el.getBoundingClientRect(); chispas(r.left + r.width / 2, r.top - 4, 4, coloresDe(pid)); }
-    if (vidaDe(f) <= 0 && ahora < f.inicio + PELEA + 4000) ganar(f); // llegó tarde el último golpe: igual se hunde
+    if (vidaDe(f) <= 0 && ahora < f.inicio + f.rg.dura + 4000) ganar(f); // llegó tarde el último golpe: igual se hunde
   }
   function tocarBarco(x, y) {
     const f = fantasma, b = deFantasma('barco-fantasma');
     if (!f || !f.inicio || f.hundido || f.escapo || !b) return false;
     const r = b.getBoundingClientRect();
-    if (x < r.left - 30 || x > r.right + 30 || y < r.top - 50 || y > r.bottom + 24) return false;
+    const mx = f.rg.bravo ? 10 : 30, ma = f.rg.bravo ? 18 : 50, mb = f.rg.bravo ? 12 : 24; // los bravos hay que seguirlos de cerca
+    if (x < r.left - mx || x > r.right + mx || y < r.top - ma || y > r.bottom + mb) return false;
     const ahora = Date.now(), yo = yoEnElMar();
-    if (ahora < f.inicio || ahora >= f.inicio + PELEA) return true; // todavía no empezó, o ya terminó
+    if (ahora < f.inicio || ahora >= f.inicio + f.rg.dura) return true; // todavía no empezó, o ya terminó
     if (mareado(f, yo)) { chispas(x, y, 3, ['#8a8499', '#c9c4d6']); return true; }
     if (ahora - f.ultimoToque < TOQUE_MIN) return true;
     f.ultimoToque = ahora; f.mios++;
@@ -4161,8 +4316,8 @@
   function pintarBarra() {
     const f = fantasma, el = document.querySelector('.barra-boss'), b = deFantasma('barco-fantasma');
     if (!f || !f.inicio || !el) return;
-    const ahora = Date.now(), v = vidaDe(f), k = v / f.vm, falta = Math.max(0, f.inicio + PELEA - ahora), antes = f.inicio - ahora;
-    const s = antes > 0 ? PELEA / 1000 : Math.ceil(falta / 1000), ancho = (k * 100).toFixed(2) + '%';
+    const ahora = Date.now(), v = vidaDe(f), k = v / f.vm, falta = Math.max(0, f.inicio + f.rg.dura - ahora), antes = f.inicio - ahora;
+    const s = antes > 0 ? f.rg.dura / 1000 : Math.ceil(falta / 1000), ancho = (k * 100).toFixed(2) + '%';
     el.querySelector('.bb-lleno').style.width = ancho;
     el.querySelector('.bb-golpe').style.width = ancho;
     el.querySelector('.bb-num').textContent = `${v} / ${f.vm}`;
@@ -4173,8 +4328,8 @@
     const msg = el.querySelector('.bb-msg');
     msg.classList.remove('fuerte');
     const ayudan = [f.perros && `${f.perros} ${f.perros === 1 ? 'perro' : 'perros'}`, f.gatos && `${f.gatos} ${f.gatos === 1 ? 'gato' : 'gatos'}`].filter(Boolean).join(' y ');
-    msg.textContent = antes > 3000 ? `¡Prepárense!${ayudan ? ` Ayudan ${ayudan}.` : ''}` : antes > 0 ? `Empieza en ${Math.ceil(antes / 1000)}…` : mareado(f, yoEnElMar()) ? 'Mareado… 💫'
-      : f.mios ? `Vos: ${f.mios} ${f.mios === 1 ? 'golpe' : 'golpes'}` : '¡Toquen el barco lo más rápido que puedan!';
+    msg.textContent = antes > 3000 ? `¡Prepárense!${ayudan ? ` Ayudan ${ayudan}.` : ''}` : antes > 0 ? `Empieza en ${Math.ceil(antes / 1000)}…` : mareado(f, yoEnElMar()) ? (f.rg.bravo ? 'Esperá que te suelten… 💫' : 'Mareado… 💫')
+      : f.rg.bravo && [...escena.keys()].some((id) => id !== yoEnElMar() && mareado(f, id)) ? `¡Suelten a ${[...escena.keys()].filter((id) => id !== yoEnElMar() && mareado(f, id)).map(nombreMar).join(' y ')}! Toquen su personita` : f.mios ? `Vos: ${f.mios} ${f.mios === 1 ? 'golpe' : 'golpes'}` : '¡Toquen el barco lo más rápido que puedan!';
   }
   function avisoBarra(txt, ms = 2200) {
     const f = fantasma, msg = document.querySelector('.barra-boss .bb-msg');
@@ -4218,8 +4373,18 @@
   // Le dio: salta arena, la personita queda mareada (💫) y sus toques no cuentan por 5 segundos.
   function pegarA(f, pid) {
     if (fantasma !== f || f.hundido) return;
-    f.mareados[pid] = Date.now() + f.rg.mareo;
     const p = escena.get(pid), yo = yoEnElMar();
+    if (f.rg.bravo) {
+      if (f.escapo || mareado(f, pid) || Date.now() >= f.inicio + f.rg.dura) return;
+      if (p && p.el.isConnected) { const r = p.el.getBoundingClientRect(); chispas(r.left + r.width / 2, r.bottom - 3, 14, ['#e9d3a8', '#d9c3a2', '#fffaf0']); }
+      SONIDO.trtss();
+      if (pid === yo) { atraparme(f); return; }
+      // en los demás celus se da por atrapado cuando lo confirma el suyo (los de prueba, enseguida)
+      if (p && p.falsa) { f.lib[pid] = { h: Date.now(), n: 0, mios: 0 }; f.mareados[pid] = Infinity; } else f.mareados[pid] = Math.max(f.mareados[pid] || 0, Date.now() + 2500);
+      avisoBarra(`¡Atrapó a ${nombreMar(pid)}! Toquen su personita para soltarla`, 2600);
+      return;
+    }
+    f.mareados[pid] = Date.now() + f.rg.mareo;
     if (p && p.el.isConnected) {
       const r = p.el.getBoundingClientRect();
       chispas(r.left + r.width / 2, r.bottom - 3, 14, ['#e9d3a8', '#d9c3a2', '#fffaf0']);
@@ -4261,13 +4426,14 @@
   const DIALOGO = [['capitan', 'Capitán', 'Tráiganme a los que estén más al pedo.'], ['esqueleto', 'Esqueleto', '¡Colonias a la vista!'],
     ['capitan', 'Capitán', 'No, no TAN al pedo.'], ['esqueleto', 'Esqueleto', 'Bueno, pero dejanos robarles un par de cosas.'], ['capitan', 'Capitán', 'Uff, qué hinchahuevos… dale, vá, vá.']];
   const LINEA = 2300;
-  function escaparse(f) {
+  function escaparse(f, atrapados) {
     if (f.escapo || f.hundido) return;
-    f.escapo = true; clearInterval(f.reloj);
+    f.escapo = true; f.tFin = Date.now(); f.yoAtrapado = null; clearInterval(f.reloj);
     perdidoHoy = SKY.arDate();
     const v = vidaDe(f), b = deFantasma('barco-fantasma');
     pintarBarra();
-    avisoBarra(`¡Se escapó con las vacaciones! Le quedaban ${v}.`, 60000);
+    avisoBarra(atrapados ? '¡Los atrapó a todos y se escapó!' : `¡Se escapó con las vacaciones! Le quedaban ${v}.`, 60000);
+    if (f.rg.bravo) { f.mareados = {}; pintarAtrapados(f); }
     document.querySelectorAll('.mareo-yo').forEach((n) => n.remove());
     if (b) {
       b.classList.remove('apunta');
@@ -4318,11 +4484,12 @@
     const f = fantasma, b = deFantasma('barco-fantasma');
     if (!f || f.hundido) return;
     if (f.escapo && f.robado) return; // ya se fue con lo robado
-    f.hundido = true; f.escapo = false; clearTimeout(f.v); clearTimeout(f.t); clearTimeout(f.g); clearInterval(f.reloj); (f.dlg || []).forEach(clearTimeout);
+    f.hundido = true; f.escapo = false; f.tFin = f.tFin || Date.now(); f.yoAtrapado = null; clearTimeout(f.v); clearTimeout(f.t); clearTimeout(f.g); clearInterval(f.reloj); (f.dlg || []).forEach(clearTimeout);
     if (perdidoHoy === SKY.arDate()) perdidoHoy = '';
     echadoHoy = SKY.arDate();
     if (b) { b.classList.remove('apunta'); b.classList.add('se-hunde'); }
     document.querySelectorAll('.pista-barco, .mareo-yo, .dialogo-barco').forEach((n) => n.remove());
+    if (f.rg.bravo) { f.mareados = {}; pintarAtrapados(f); }
     pintarBarra(); avisoBarra('¡LO HUNDIERON! 🎉', 60000);
     if (f.mios) S.contar('mar.golpes', f.mios);
     INICIO.fanfarria();
@@ -4406,7 +4573,7 @@
 
   if (PROTO) window.__personitas = { PERSONITAS, personitaSVG, paletaPersonita }; // para armar muestras en el modo demo
   if (PROTO) window.__prueba = { capsulaHTML, escribirCapsula, leerCapsula, horaHTML, abrirPremios, ganadoresPremios, verWrapped };
-  if (PROTO) window.__mar = { recibir: recibirMar, explicar: explicarEchado, delfin, sirena: () => { if (!solo) solo = { d: 0 }; sirena(); }, escapar: () => fantasma && fantasma.inicio && escaparse(fantasma), barco: () => fantasma && { inicio: fantasma.inicio, nv: fantasma.nv, perros: fantasma.perros, gatos: fantasma.gatos, vm: fantasma.vm, vida: vidaDe(fantasma), mios: fantasma.mios, hundido: !!fantasma.hundido, escapo: !!fantasma.escapo } }; // para probar en el modo demo
+  if (PROTO) window.__mar = { recibir: recibirMar, explicar: explicarEchado, delfin, sirena: () => { if (!solo) solo = { d: 0 }; sirena(); }, escapar: () => fantasma && fantasma.inicio && escaparse(fantasma), barco: () => fantasma && { inicio: fantasma.inicio, nv: fantasma.nv, perros: fantasma.perros, gatos: fantasma.gatos, vm: fantasma.vm, vida: vidaDe(fantasma), dura: fantasma.rg.dura, cada: cadaDe(fantasma), atrapados: [...escena.keys()].filter((id) => mareado(fantasma, id)), yo: fantasma.yoAtrapado && fantasma.yoAtrapado.n, pos: posBarco(Date.now()), mios: fantasma.mios, hundido: !!fantasma.hundido, escapo: !!fantasma.escapo } }; // para probar en el modo demo
 
   // A quien le desaprueban una foto (o la recupera) le llega el aviso con lo que perdió o volvió.
   function avisarDesaprobadas(cambios) {
