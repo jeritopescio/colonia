@@ -1157,3 +1157,45 @@ details.hechas summary { cursor: pointer; color: var(--b-soft); margin-bottom: 6
 s.tachado { opacity: .55; margin-right: 2px; }
 .podio-p .premio-sem { opacity: .8; }
 .semana-pasada { text-align: center; }
+
+/* ---------- El kraken (nivel 6): dos lienzos en el cielo, atrás y adelante de la gente ---------- */
+#sky .k-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#sky .k-atras { z-index: 110; }
+#sky .k-frente { z-index: 3000; }
+/* llegaron los 8: en la playa queda solo la gente */
+body.k-solos #sky > :not(.sky-grad):not(.stars):not(.sun):not(.clouds):not(.rain):not(.sand):not(.sea):not(.orilla):not(.personita):not(.k-lienzo) { opacity: 0 !important; pointer-events: none !important; transition: opacity 1.6s; }
+body.k-solos .pista-mar, body.k-solos .botella-mirar { opacity: 0; pointer-events: none; transition: opacity 1.2s; }
+body.kraken #gaviotas { opacity: 0; }
+body.k-brava #sky .ola-a { animation-duration: 2.4s; }
+body.k-brava #sky .ola-b { animation-duration: 3.2s; }
+#sky .personita.k-oculta { opacity: 0 !important; }
+#sky .personita.k-agarrada svg { animation: k-agarrada .3s ease-in-out infinite alternate; transform-origin: 50% 55%; }
+#sky .personita.k-forceja svg { animation: k-forceja .18s ease-out; }
+@keyframes k-agarrada { from { transform: translateY(-4px) rotate(-7deg); } to { transform: translateY(-10px) rotate(7deg); } }
+@keyframes k-forceja { 50% { transform: translateY(-12px) scale(1.08); } }
+#sky .personita .k-excl { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); font: 700 1.8rem/1 var(--display); color: #ff5c7a; text-shadow: 0 0 4px #1d1a2b, 0 2px 0 #1d1a2b; pointer-events: none; animation: k-excl .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes k-excl { from { opacity: 0; transform: translate(-50%, 8px) scale(.3); } }
+.k-cartel { position: absolute; left: 50%; top: calc(112px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 5px 14px; border-radius: 99px; background: color-mix(in srgb, #1d1a2b 72%, transparent); box-shadow: 0 0 0 1.5px rgba(160, 110, 220, .5); color: #f3e9ff; font-family: var(--display); font-size: .95rem; white-space: nowrap; pointer-events: none; transition: opacity .9s; }
+.k-poema { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); width: min(340px, calc(100% - 40px)); margin: 0; text-align: center; font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: 1.12rem; line-height: 1.4; color: #f6eefe; text-shadow: 0 0 8px #120a1c, 0 1px 3px #120a1c; pointer-events: none; animation: k-poema 1.8s ease-out both; transition: opacity .9s; }
+@keyframes k-poema { from { opacity: 0; filter: blur(4px); } }
+.k-voz { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); width: min(360px, calc(100% - 32px)); text-align: center; font-family: var(--display); font-weight: 600; font-size: 1.45rem; line-height: 1.2; color: #e9d8ff; text-shadow: 0 0 10px #6b2fa3, 0 0 3px #000, 0 2px 0 #000; pointer-events: none; animation: k-voz 1s ease-out both; transition: opacity .8s; }
+.k-voz.grito { font-size: 2.1rem; color: #ff4d6d; text-shadow: 0 0 14px #b0002a, 0 2px 0 #000; animation: k-voz .5s ease-out both, k-tiembla .09s linear infinite; }
+@keyframes k-voz { from { opacity: 0; letter-spacing: .3em; filter: blur(6px); } }
+@keyframes k-tiembla { 0% { translate: -2px 1px; } 25% { translate: 2px -1px; } 50% { translate: -1px -2px; } 75% { translate: 1px 2px; } }
+.k-cartel.fuera, .k-poema.fuera, .k-voz.fuera, .k-final.fuera { opacity: 0; }
+.k-cuenta { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(6, 2, 10, .58); pointer-events: none; transition: opacity 1.1s; }
+.k-cuenta.sale { opacity: 0; transition-delay: .7s; }
+.k-cuenta b { font-family: var(--display); font-weight: 700; font-size: 30vh; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 30px rgba(255, 255, 255, .35), 0 6px 0 rgba(0, 0, 0, .5); animation: k-num .9s ease-out both; }
+.k-cuenta b.rojo { color: #ff3b3b; text-shadow: 0 0 40px rgba(255, 40, 40, .7), 0 6px 0 rgba(0, 0, 0, .5); animation: k-num .9s ease-out both, k-titila .24s steps(2) infinite; }
+.k-cuenta b.ya { padding: 0 16px; font-size: min(13vw, 64px); text-align: center; color: #ffe39a; text-shadow: 0 0 24px rgba(255, 200, 80, .8), 0 4px 0 #2b0a14; animation: k-ya .7s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes k-num { from { opacity: 0; transform: scale(1.6); } 30% { opacity: 1; transform: scale(1); } to { opacity: .85; transform: scale(.94); } }
+@keyframes k-titila { 50% { opacity: .35; } }
+@keyframes k-ya { from { opacity: 0; transform: scale(.4) rotate(-6deg); } }
+.k-barra { box-shadow: 0 0 0 1.5px rgba(160, 110, 220, .55); }
+.k-barra .bb-lleno { background: linear-gradient(180deg, #e9d8ff, #b48ae0 55%, #7a3fb0); box-shadow: 0 0 10px rgba(180, 138, 224, .7); }
+.k-final { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); width: min(330px, calc(100% - 40px)); padding: 18px 20px; border-radius: 18px; background: color-mix(in srgb, #1d1a2b 84%, transparent); box-shadow: 0 0 0 1.5px rgba(160, 110, 220, .55), 0 10px 40px rgba(0, 0, 0, .4); color: #fff2c8; text-align: center; pointer-events: none; animation: entra-mareo .4s ease-out both; transition: opacity 1.2s; }
+.k-final b { display: block; font-family: var(--display); font-size: 1.35rem; line-height: 1.2; }
+.k-final span { display: block; margin-top: 6px; font-family: Georgia, "Times New Roman", serif; font-style: italic; color: #e6dcff; }
+.k-final em { display: block; margin-top: 8px; font-style: normal; font-size: .95rem; color: #ffc6d6; }
+.k-final.perdio b { color: #ff8da1; }
+@media (prefers-reduced-motion: reduce) { .k-voz.grito { animation: k-voz .5s ease-out both; } #sky .personita.k-agarrada svg { animation: none; } }

@@ -2387,7 +2387,7 @@
     const alto = (e) => 1 - e.clientY / innerHeight, lado = (e) => (e.clientX / innerWidth) * 2 - 1, equis = (e) => e.clientX / innerWidth;
     capa.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
-      if (tocarSirena(e.clientX, e.clientY) || tocarAtrapado(e.clientX, e.clientY) || tocarBarco(e.clientX, e.clientY) || tocarPelota(e.clientX, e.clientY) || tocarHeladerita(e.clientX, e.clientY) || tocarMascota(e.clientX, e.clientY)
+      if ((window.KRAKEN && KRAKEN.tocar(e.clientX, e.clientY)) || tocarSirena(e.clientX, e.clientY) || tocarAtrapado(e.clientX, e.clientY) || tocarBarco(e.clientX, e.clientY) || tocarPelota(e.clientX, e.clientY) || tocarHeladerita(e.clientX, e.clientY) || tocarMascota(e.clientX, e.clientY)
         || tocarPaquete(e.clientX, e.clientY) || tocarCatalejo(e.clientX, e.clientY) || tocarChozita(e.clientX, e.clientY) || tocarCofre(e.clientX, e.clientY)
         || tocarCastillo(e.clientX, e.clientY) || tocarPaleta(e.clientX, e.clientY) || tocarBanana(e.clientX, e.clientY)) return; // la cola de sirena, el barco con el aro o una mascota
       if (tocarPersonita(e.clientX, e.clientY)) return; // a una personita se la toca para sentarse o saludar, no suena
@@ -2449,6 +2449,7 @@
   }
   function salirDelMar() {
     soltarDedo();
+    if (window.KRAKEN) KRAKEN.salir();
     if (marDesde) { const seg = Math.round((Date.now() - marDesde) / 1000); S.contar('mar.seg', seg); S.record('mar.max', seg); marDesde = 0; }
     document.body.classList.remove('quieto', 'mirando');
     document.querySelectorAll('.mirar-capa').forEach((n) => n.remove());
@@ -2924,8 +2925,10 @@
   // Lo que llega de los demás que miran el mar.
   function recibirMar(m) {
     if (!m || !m.de || m.de === yoEnElMar() || !document.querySelector('.mirar-capa') || !conPersona()) return;
+    if (typeof m.t === 'string' && m.t.startsWith('k-')) { if (window.KRAKEN) KRAKEN.recibir(m); return; } // el kraken
     if (m.t === 'hola') {
       publicar(escena.get(yoEnElMar()));
+      if (window.KRAKEN) KRAKEN.hola();
       // quien llega con la pelea empezada se suma: le mando la hora, la vida y cuánto le pegué hasta ahora
       const f = fantasma;
       if (f && f.inicio && !f.hundido && !f.escapo) { S.enviarMar({ t: 'pelea', pi: f.inicio, vm: f.vm, nv: f.nv, pe: f.perros, ga: f.gatos }); if (f.mios) S.enviarMar({ t: 'golpes', pi: f.inicio, vm: f.vm, n: f.mios }); if (f.yoAtrapado) S.enviarMar({ t: 'mareo', pi: f.inicio, h: f.yoAtrapado.h, n: f.yoAtrapado.n }); }
@@ -3886,6 +3889,7 @@
   const NUBES_FANTASMA = [[14, 2, 72, 0.5, 0], [80, 5, 66, 0.45, 1], [47, -2, 60, 0.36, 0], [-2, 24, 62, 0.42, 1], [100, 27, 68, 0.46, 0], [28, 37, 50, 0.3, 1], [74, 39, 46, 0.28, 0]];
   const deFantasma = (cls) => document.querySelector(`#sky .${cls}:not(.se-va)`);
   function revisarFantasma() {
+    if (window.KRAKEN && KRAKEN.toca()) { KRAKEN.revisar(); return; } // el día del kraken no viene el Holandés
     const mirando = !!document.getElementById('sky') && !!document.querySelector('.mirar-capa') && conPersona();
     if (!fantasma) {
       const hoy = SKY.arDate(), echado = echadoHoy === hoy || perdidoHoy === hoy || [...escena.keys()].some((pid) => S.hundioHoy(pid) || S.perdioHoy(pid));
@@ -4574,6 +4578,7 @@
   if (PROTO) window.__personitas = { PERSONITAS, personitaSVG, paletaPersonita }; // para armar muestras en el modo demo
   if (PROTO) window.__prueba = { capsulaHTML, escribirCapsula, leerCapsula, horaHTML, abrirPremios, ganadoresPremios, verWrapped };
   if (PROTO) window.__mar = { recibir: recibirMar, explicar: explicarEchado, delfin, sirena: () => { if (!solo) solo = { d: 0 }; sirena(); }, escapar: () => fantasma && fantasma.inicio && escaparse(fantasma), barco: () => fantasma && { inicio: fantasma.inicio, nv: fantasma.nv, perros: fantasma.perros, gatos: fantasma.gatos, vm: fantasma.vm, vida: vidaDe(fantasma), dura: fantasma.rg.dura, cada: cadaDe(fantasma), atrapados: [...escena.keys()].filter((id) => mareado(fantasma, id)), yo: fantasma.yoAtrapado && fantasma.yoAtrapado.n, pos: posBarco(Date.now()), mios: fantasma.mios, hundido: !!fantasma.hundido, escapo: !!fantasma.escapo } }; // para probar en el modo demo
+  if (window.KRAKEN) KRAKEN.iniciar({ escena, yo: yoEnElMar, nombre: nombreMar, S, chispas, globito, saludar, corazon, hash, prueba: PROTO, nivelPrueba: NIVEL_PRUEBA });
 
   // A quien le desaprueban una foto (o la recupera) le llega el aviso con lo que perdió o volvió.
   function avisarDesaprobadas(cambios) {

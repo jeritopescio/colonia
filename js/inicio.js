@@ -440,6 +440,7 @@ window.INICIO = (function () {
 
   // ---------- encendido y apagado ----------
   const CLAVE = 'colonia.musica';
+  let mudo = false; // el kraken: la música de la playa se calla (y las notas también)
   let enPortada = false, motor = null, reloj = null, corte = null, modoQuiere = 'normal', guitarraQuiere = false, fiestaQuiere = false;
   const quiere = () => { try { return localStorage.getItem(CLAVE) !== '0'; } catch (e) { return true; } };
   const ctx = () => (window.SONIDO && SONIDO.audio ? SONIDO.audio() : null);
@@ -459,7 +460,7 @@ window.INICIO = (function () {
       motor.hasta(c.currentTime + 5);
       reloj = setInterval(() => motor && motor.hasta(c.currentTime + 5), 800);
     }
-    motor.nivel(0.82, 3.2);
+    motor.nivel(mudo ? 0.0001 : 0.82, 3.2);
     try { localStorage.setItem('colonia.sono', new Date().toISOString().slice(0, 10)); } catch (e) { /* nada */ }
     avisoSilencio();
   }
@@ -593,6 +594,8 @@ window.INICIO = (function () {
     // El parlante con luces (de noche): bombo, platillo y bajo. Y una bengala que explota.
     fiesta(si) { fiestaQuiere = !!si; if (motor) motor.fiesta(fiestaQuiere); },
     fuego() { if (motor && !corte) motor.fuego(); },
+    // Cuando llega el kraken, la música de la playa se va (vuelve cuando termina).
+    callar(si) { mudo = !!si; if (motor && !corte) motor.nivel(mudo ? 0.0001 : 0.82, mudo ? 2.5 : 4); },
     sonando: () => !!motor && !corte,
     _motor: crearMotor, // para medir la música sin parlantes
   };
