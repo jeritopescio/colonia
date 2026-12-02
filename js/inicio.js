@@ -314,11 +314,11 @@ window.INICIO = (function () {
     }
     // Normal o fantasma: la capa vieja se va con un fundido, la nueva entra, y los acordes vuelven a empezar desde el primero.
     function cambiarModo(m) {
-      if (m === modo || !capa[m]) return;
+      if (m === modo || (!capa[m] && m !== 'tormenta')) return; // con la tormenta no hay música: solo el mar
       const viejo = modo, ahora = ctx.currentTime;
       modo = m;
-      fundir(capa[viejo].col.gain, 0, 2.5); fundir(capa[viejo].mel.gain, 0, 1.5);
-      fundir(capa[m].col.gain, 1, 2.5); fundir(capa[m].mel.gain, 1, 3);
+      if (capa[viejo]) { fundir(capa[viejo].col.gain, 0, 2.5); fundir(capa[viejo].mel.gain, 0, 1.5); }
+      if (capa[m]) { fundir(capa[m].col.gain, 1, 2.5); fundir(capa[m].mel.gain, 1, 3); }
       t0 = ahora + 0.05; tAcorde = t0; iAcorde = 0; tFrase = Math.max(tFrase, t0 + 2.5);
       if (m === 'fantasma') tViento = ahora + 0.3; else fundir(vientoG.gain, 0, 3);
     }
@@ -418,11 +418,12 @@ window.INICIO = (function () {
     function hasta(T) {
       const ahora = ctx.currentTime + 0.05;
       tAcorde = Math.max(tAcorde, ahora - ACORDE); tFrase = Math.max(tFrase, ahora); tOla = Math.max(tOla, ahora);
+      if (modo === 'tormenta') { tAcorde = Math.max(tAcorde, T); tFrase = Math.max(tFrase, T); }
       while (tAcorde < T) { colchon(iAcorde++, Math.max(tAcorde, ahora)); tAcorde += ACORDE; }
       while (tFrase < T) frase();
       while (tOla < T) { const d = azar(8, 13); ola(tOla, d); tOla += d * azar(0.96, 1.05); }
       if (modo === 'fantasma') { tViento = Math.max(tViento, ahora); while (tViento < T) { const d = azar(3.5, 7.5); rafaga(tViento, d); tViento += d; } }
-      if (conFiesta) { tFiesta = Math.max(tFiesta, ahora); while (tFiesta < T) { golpeFiesta(tFiesta, kFiesta++); tFiesta += PULSO / 2; } }
+      if (conFiesta && modo !== 'tormenta') { tFiesta = Math.max(tFiesta, ahora); while (tFiesta < T) { golpeFiesta(tFiesta, kFiesta++); tFiesta += PULSO / 2; } }
     }
     function nivel(v, seg) {
       const t = ctx.currentTime, g = master.gain;
@@ -441,7 +442,7 @@ window.INICIO = (function () {
   // ---------- encendido y apagado ----------
   const CLAVE = 'colonia.musica';
   let mudo = false; // el kraken: la música de la playa se calla (y las notas también)
-  let enPortada = false, motor = null, reloj = null, corte = null, modoQuiere = 'normal', guitarraQuiere = false, fiestaQuiere = false;
+  let enPortada = false, motor = null, reloj = null, corte = null, modoQuiere = 'normal', guitarraQuiere = false, fiestaQuiere = false, tormentaQuiere = false;
   const quiere = () => { try { return localStorage.getItem(CLAVE) !== '0'; } catch (e) { return true; } };
   const ctx = () => (window.SONIDO && SONIDO.audio ? SONIDO.audio() : null);
   let escuchando = false;
@@ -544,7 +545,7 @@ window.INICIO = (function () {
   function ciclo() { soltar(0); turno = setTimeout(ciclo, azar(11, 21) * 1000); }
   function gaviotasOn() {
     const box = cielo();
-    if (!box || turno) return;
+    if (!box || turno || tormentaQuiere) return; // con la tormenta no hay gaviotas
     box.classList.remove('fuera');
     if (!box.children.length) { soltar(0.34); setTimeout(() => enPortada && soltar(0.12), 400); }
     turno = setTimeout(ciclo, azar(6, 11) * 1000);
@@ -582,7 +583,15 @@ window.INICIO = (function () {
     },
     bandada() { soltar(0); setTimeout(() => enPortada && soltar(0.05), 900); },
     // El barco fantasma: la música se pone tensa (y vuelve). Los truenos suenan "demora" segundos después.
-    fantasma(si) { modoQuiere = si ? 'fantasma' : 'normal'; if (motor) motor.modo(modoQuiere); },
+    fantasma(si) { modoQuiere = si ? 'fantasma' : tormentaQuiere ? 'tormenta' : 'normal'; if (motor) motor.modo(modoQuiere); },
+    // La tormenta (del Holandés del 2/12 al kraken): sin música ni gaviotas, solo el mar.
+    tormenta(si) {
+      si = !!si;
+      if (si === tormentaQuiere) return;
+      tormentaQuiere = si;
+      if (modoQuiere !== 'fantasma') { modoQuiere = si ? 'tormenta' : 'normal'; if (motor) motor.modo(modoQuiere); }
+      if (si) gaviotasOff(); else if (enPortada && !document.hidden) gaviotasOn();
+    },
     trueno(demora, fuerza) { const c = ctx(); if (motor && !corte && c) motor.trueno(c.currentTime + (demora || 0), fuerza == null ? 1 : fuerza); },
     // El Holandés Laburante: el aviso (arranca la pelea, o apunta), el cañonazo, la fanfarria al hundirlo y cada toque.
     aviso() { if (motor && !corte) motor.aviso(); },

@@ -265,7 +265,7 @@
     const R = a.refugio, enRef = R ? Object.assign({ x: REFUGIO[R.id].x, y: REFUGIO[R.id].y }, a.place[R.k]) : null;
     const placed = a.items.map((it) => ({ it, p: spot(pid, it, a.place, K) })).concat(R ? [{ it: R, p: Object.assign({}, enRef, { off: 0 }) }] : []).filter((x) => !x.p.off)
       .sort((u, v) => ordenIt({ id: u.it.id, y: u.p.y, s: tamDe(u.p) }, { id: v.it.id, y: v.p.y, s: tamDe(v.p) }));
-    const ref = '';
+    const ref = '', sinMascotas = S.tormenta(); // con la tormenta se escaparon: quedan sus huellitas
     const name = person(pid).n;
     const cw = ARTE.cartelIA ? 23 : (Math.max(60, Math.min(110, 14 + name.length * 7.2)) + 4) / 4;
     // Dirección completa: un url() relativo dentro de una variable se resolvería desde css/, no desde la página.
@@ -277,7 +277,7 @@
       ${ref}
       ${a.items.some((it) => it.id === 'avioneta') ? `<div class="avioneta-altar" aria-hidden="true" style="top:${(9 / K).toFixed(2)}%"><span class="cartel-avioneta">${esc(cartelAvioneta(pid))}</span><i class="soga"></i><span class="cuerpo">${ARTE.item('avioneta', colorOf(a.items.find((it) => it.id === 'avioneta'), a.place[a.items.find((it) => it.id === 'avioneta').k]))}</span></div>` : ''}
       <div class="it fixed cartel" style="left:${((K - 0.14) / K * 100).toFixed(2)}%;top:${(57 / K).toFixed(2)}%;width:${(cw / K).toFixed(2)}%;z-index:3">${ARTE.cartel(esc(name))}</div>
-      ${placed.map(({ it, p }, i) => itHTML(pid, it, p, i, K)).join('')}
+      ${placed.map(({ it, p }, i) => (sinMascotas && esMascota(it.id) ? huellasAltar(it.id, p, K) : itHTML(pid, it, p, i, K))).join('')}
       ${editable && pid === S.me ? ['botella', 'galleta'].map((t) => hallazgoHoy(t, K)).filter(Boolean).map(hallazgoHTML).join('') + botellaAmigoHTML(K) : ''}
       ${!a.items.length && !R ? `<div class="vacio">${editable ? 'Tu playa está vacía.<br>Pasá por el kiosco.' : 'Todavía está vacía.'}</div>` : ''}
     </div><div class="zoombar"><button data-z="-1" aria-label="Alejar">−</button><button data-z="1" aria-label="Acercar">+</button></div></div>`;
@@ -2315,6 +2315,7 @@
     if (r !== ultimaPantalla) { ultimaPantalla = r; S.contar('ver.' + r); } // para el wrapped: qué pantallas se usan más
     if (r !== 'kiosco') regalarA = null; // el modo "regalarle a alguien" dura mientras estás en el kiosco
     if (r !== 'portada') salirDelMar();
+    revisarTormenta(true);
     actualizarDorados();
     if (S.devuelto && S.me) { const n = S.devuelto; S.devuelto = 0; setTimeout(() => toast(`<span class="chip" style="--c:var(--butter)">+${n} <span class="coin"></span></span><span>Sacamos el buzo del kiosco: te devolvimos lo que pagaste.</span>`, 5000), 1200); }
     // Si es la misma pantalla (después de tocar algo), se queda donde estabas: el alto se sostiene mientras cargan las fotos.
@@ -2331,7 +2332,7 @@
     const cur = r === 'kiosco' ? 'altar' : r === 'calendario' ? 'hoy' : r;
     tabs.innerHTML = TABS.map(([k, l]) => `<a href="#${k}" class="${k === cur ? 'on' : ''}" ${k === cur ? 'aria-current="page"' : ''}>${IC[k]}<span>${l}</span></a>`).join('');
     const dev = $('#devbtn'); if (dev) dev.hidden = r === 'portada';
-    if (r !== 'portada' && r !== 'quien') { setTimeout(() => finDeCapitulo() || mostrarRegalos() || mostrarSobres(), 700); setTimeout(revisarAmigos, 1800); setTimeout(avisarReacciones, 1400); setTimeout(avisarCosta, 1000); clearTimeout(logrosT); logrosT = setTimeout(revisarLogros, 2600); }
+    if (r !== 'portada' && r !== 'quien') { setTimeout(() => avisarMascotas() || finDeCapitulo() || mostrarRegalos() || mostrarSobres(), 700); setTimeout(revisarAmigos, 1800); setTimeout(avisarReacciones, 1400); setTimeout(avisarCosta, 1000); clearTimeout(logrosT); logrosT = setTimeout(revisarLogros, 2600); }
   }
   addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
   SKY.onChange(() => { const r = location.hash.slice(1); if (r === 'portada' || r === '' || r === 'hoy' || r === 'calendario') { const w = document.querySelectorAll('.weather'); w.forEach((el) => (el.textContent = weatherLine(SKY.state()))); } });
@@ -2383,7 +2384,7 @@
       <button class="botella-mirar" data-mudo aria-label="Tirar una botella al mar">${ARTE.item('botella')}</button>`;
     document.body.appendChild(capa);
     capa.querySelector('.volver-mirar').addEventListener('click', salirDelMar);
-    capa.querySelector('.botella-mirar').addEventListener('click', tirarBotella);
+    capa.querySelector('.botella-mirar').addEventListener('click', () => (tormentaOn ? botellaTormenta() : tirarBotella()));
     const alto = (e) => 1 - e.clientY / innerHeight, lado = (e) => (e.clientX / innerWidth) * 2 - 1, equis = (e) => e.clientX / innerWidth;
     capa.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
@@ -2394,6 +2395,12 @@
         || tocarPaquete(e.clientX, e.clientY) || tocarCatalejo(e.clientX, e.clientY) || tocarChozita(e.clientX, e.clientY) || tocarCofre(e.clientX, e.clientY)
         || tocarCastillo(e.clientX, e.clientY) || tocarPaleta(e.clientX, e.clientY) || tocarBanana(e.clientX, e.clientY)) return; // la cola de sirena, el barco con el aro o una mascota
       if (tocarPersonita(e.clientX, e.clientY)) return; // a una personita se la toca para sentarse o saludar, no suena
+      if (tormentaOn) { // con la tormenta las notas salen feas (ch, pf, grr…) y no hay colchón
+        chispas(e.clientX, e.clientY, 8, CHISPA_T);
+        if (INICIO.sonando() && window.KSON) KSON.feo(lado(e), alto(e));
+        S.contar('mar.notas'); mandarNota(e);
+        return;
+      }
       bengala(e.clientX, e.clientY);
       chispas(e.clientX, e.clientY);
       INICIO.toque(lado(e), alto(e));
@@ -2435,6 +2442,8 @@
     }
     armarEscena();
     clearInterval(relojMar); relojMar = setInterval(latidoMar, 1000);
+    sonidoTormenta();
+    if (tormentaOn) setTimeout(avisarMascotas, 2500);
   }
   // El halo late al mismo ritmo que el colchón: a la izquierda lento, a la derecha rápido (y más tenue).
   function moverHalo(d) {
@@ -2459,6 +2468,7 @@
     clearInterval(relojMar); relojMar = null;
     sacarEscena();
     S.mirarElMar(false);
+    sonidoTormenta();
   }
   const CHISPA = ['#ffffff', '#fff6d8', '#ffe39a', '#c9ecfa', '#f9d9e4'];
   function chispas(x, y, cuantas = 12, colores = CHISPA) {
@@ -2981,6 +2991,7 @@
       if (m.a === yoEnElMar()) { corazon(p); globito(p, `${(person(m.de) || {}).n || m.de} te saluda`); }
     } else if (m.t === 'nota') {
       if (hayJefe()) return; // con un jefe no suenan notas (por si alguien tiene la versión vieja)
+      if (tormentaOn) { if (INICIO.sonando() && window.KSON) KSON.feo(m.p, m.alto, 0.7); chispas(m.x * innerWidth, m.y * innerHeight, 7, CHISPA_T); return; }
       INICIO.toque(m.p, m.alto, 0.7); // los amigos suenan un poquito más bajo
       chispas(m.x * innerWidth, m.y * innerHeight, 10, coloresDe(m.de));
     }
@@ -3165,7 +3176,7 @@
     const sky = document.getElementById('sky');
     if (!sky) return;
     const cs = casas(), duenio = new Map();
-    if (conPersona()) [...escena.keys()].sort().forEach((pid) => Object.keys(D.MASCOTAS).forEach((id) => { if (!duenio.has(id) && tieneCosa(pid, id)) duenio.set(id, pid); }));
+    if (conPersona() && !S.tormenta()) [...escena.keys()].sort().forEach((pid) => Object.keys(D.MASCOTAS).forEach((id) => { if (!duenio.has(id) && tieneCosa(pid, id)) duenio.set(id, pid); })); // con la tormenta se escaparon
     sky.querySelectorAll('.mascota-mar').forEach((el) => { if (!duenio.has(el.dataset.m)) el.remove(); });
     const libre = lugarLibre(sky, cs), cuantas = {};
     duenio.forEach((pid, id) => {
@@ -3942,6 +3953,7 @@
     if (window.KRAKEN && KRAKEN.toca()) { KRAKEN.revisar(); return; } // el día del kraken no viene el Holandés
     const mirando = !!document.getElementById('sky') && !!document.querySelector('.mirar-capa') && conPersona();
     if (!fantasma) {
+      if (S.tormenta()) return; // después del Holandés del 2/12 se viene la tormenta: no vuelve más
       const hoy = S.diaBarco(), echado = echadoHoy === hoy || perdiAca() || [...escena.keys()].some((pid) => S.hundioHoy(pid) || S.perdioHoy(pid));
       if (mirando && escena.size >= FANTASMA_MIN && !echado) llegaFantasma();
       else if (mirando && !avisoEchado && marDesde && Date.now() - marDesde > 7000) explicarEchado(); // cuando ya llegaron todos
@@ -3978,7 +3990,7 @@
   function unirsePelea(m) {
     const ahora = Date.now(), hoy = S.diaBarco();
     const dura = duraDe(m.nv != null ? m.nv : NIVEL_PRUEBA != null ? NIVEL_PRUEBA : S.nivelBarco());
-    if (fantasma || m.pi == null || !m.vm || ahora > m.pi + dura - 12000 || m.pi - ahora > (S.esFinal() ? PREVIA_FINAL + 6000 : 15000) || echadoHoy === hoy || perdiAca() || S.hundioHoy() || S.perdioHoy()) return;
+    if (fantasma || m.pi == null || !m.vm || ahora > m.pi + dura - 12000 || m.pi - ahora > (S.esFinal() ? PREVIA_FINAL + 6000 : 15000) || echadoHoy === hoy || perdiAca() || S.hundioHoy() || S.perdioHoy() || S.tormenta()) return;
     llegaFantasma(m);
   }
   function llegaFantasma(con) {
@@ -4778,6 +4790,203 @@
     const ids = S.me ? S.conectados().filter(person) : [];
     return `<div id="enLinea">${ids.length ? `<div class="en-linea"><span class="small">Ahora en la colonia</span><span class="caras">${ids.map((id) => `<button class="cara-linea" data-carta="${id}" aria-label="${esc(person(id).n)} está en la colonia: ver su tarjeta"><img class="face" src="${face(id)}" alt=""><i aria-hidden="true"></i></button>`).join('')}</span></div>` : ''}</div>`;
   }
+
+  // ---------- la tormenta (del Holandés del 2/12 al kraken) ----------
+  // Pase lo que pase con el Holandés del 2/12, después se viene una tormenta que dura hasta que le ganen al kraken. Nadie explica
+  // nada: toda la app se pone oscura (el cielo de negro a rojo, el mar negro, los altarcitos igual) y cada tanto un relámpago
+  // ilumina el cielo, la arena y los altarcitos. En el mar queda menos agua y un remolino en el medio que se la lleva; no hay
+  // música (solo el mar, un dron grave y el remolino), las notas salen feas y no hay colchón. Las mascotas se escaparon de todos
+  // lados (quedan huellitas) y la botella del mar trae una pista. Con el Holandés o el kraken en pantalla, mandan ellos.
+  let tormentaOn = false, rayoTT = null, tLienzo = null, tRaf = 0, tUlt = 0, tPrev = null;
+  const CHISPA_T = ['#9a2c2c', '#5c4b53', '#b3a3ab', '#3c2c32'];
+  const conMusicaT = () => { try { return localStorage.getItem('colonia.musica') !== '0'; } catch (e) { return true; } };
+  const esMascota = (id) => !!D.MASCOTAS[(shopItem(id) || {}).id || id];
+  function revisarTormenta(desdeRender) {
+    const datos = S.tormenta(), ve = datos && !fantasma && !document.querySelector('.cubierta');
+    if (ve !== tormentaOn) {
+      tormentaOn = ve;
+      document.body.classList.toggle('tormenta', ve);
+      SKY.override.tormenta = ve; SKY.paint();
+      INICIO.tormenta(ve);
+      if (ve) { ponerTormenta(); relampagosT(true); } else sacarTormenta();
+      revisarMascotas();
+      if (!desdeRender) {
+        const r = location.hash.slice(1) || 'portada';
+        if (r !== 'portada' && !document.querySelector('.sheet-bg') && !dragging) render(); else pendiente = true;
+      }
+      if (ve) setTimeout(avisarMascotas, 2500);
+    } else if (!desdeRender && tormentaOn && S.me && !S.visto('tormenta:mascotas')) avisarMascotas(); // si había otra hoja abierta, después
+    // cuando termina (le ganaron al kraken), vuelven las mascotas
+    if (!datos && S.me && S.visto('tormenta:mascotas') && !S.visto('tormenta:vuelven') && !document.body.classList.contains('kraken') && !document.hidden) {
+      S.marcar('tormenta:vuelven');
+      setTimeout(() => toast('<span style="font-size:1.4rem">🐾</span><span><b>¡Volvieron las mascotas!</b> Están otra vez en los altarcitos y en la playa.</span>', 6000), 1500);
+    }
+    sonidoTormenta();
+  }
+  // El dron y las olas oscuras suenan en la portada (donde estaría la música de la playa); el remolino, mirando el mar.
+  function sonidoTormenta() {
+    if (!window.KSON) return;
+    const r = location.hash.slice(1) || 'portada', b = document.body.classList;
+    const dron = tormentaOn && r === 'portada' && !document.hidden && !b.contains('kraken') && conMusicaT();
+    KSON.ambiente('tormenta', dron);
+    KSON.ambiente('remolino', dron && b.contains('mirando'));
+  }
+  const RAYO_T = '<svg viewBox="0 0 40 100" preserveAspectRatio="none" aria-hidden="true"><path d="M24 0L15 31L25 35L10 66L20 69L6 100"/><path class="rama" d="M18 47L30 58L27 70"/></svg>';
+  const PATA = '<svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="13.2" rx="4.6" ry="4"/><ellipse cx="3.9" cy="7.6" rx="1.9" ry="2.5"/><ellipse cx="7.9" cy="4.4" rx="1.9" ry="2.6"/><ellipse cx="12.1" cy="4.4" rx="1.9" ry="2.6"/><ellipse cx="16.1" cy="7.6" rx="1.9" ry="2.5"/></svg>';
+  // Un rastro de huellitas de (x0, y0) a (x1, y1), en % de la caja; ancho y alto de la caja en px para el ángulo.
+  function rastro(x0, y0, x1, y1, n, tam, W, H, sd) {
+    const ang = (Math.atan2((x1 - x0) * W, -(y1 - y0) * H) * 180) / Math.PI, largo = Math.hypot((x1 - x0) * W, (y1 - y0) * H) || 1;
+    const px = ((y1 - y0) * H) / largo, py = (-(x1 - x0) * W) / largo; // para el costado (pata izquierda, pata derecha)
+    let html = '';
+    for (let i = 0; i < n; i++) {
+      const u = n > 1 ? i / (n - 1) : 0, lado = i % 2 ? 1 : -1, off = tam * 0.45 * lado;
+      const x = x0 + (x1 - x0) * u + ((px * off) / W) * 100, y = y0 + (y1 - y0) * u + ((py * off) / H) * 100;
+      const r = ang + ((((sd + i) * 37) % 13) - 6);
+      html += `<i style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--r:${r.toFixed(0)}deg;--s:${tam}px;opacity:${(0.55 + (((sd + i) * 53) % 40) / 100).toFixed(2)}">${PATA}</i>`;
+    }
+    return html;
+  }
+  // En la playa: cuatro rastros que van desde la arena hacia el remolino.
+  function huellasPlaya() {
+    const W = innerWidth, H = innerHeight * 0.39;
+    return [[8, 95, 38, 6, 22, 9], [91, 88, 61, 5, 20, 9], [27, 99, 45, 9, 24, 6.5], [72, 98, 55, 7, 22, 8]]
+      .map(([x0, y0, x1, y1, n, tam], k) => rastro(x0, y0, x1, y1, n, tam, W, H, k * 7)).join('');
+  }
+  // En el altarcito: desde donde estaba la mascota hasta la orilla.
+  function huellasAltar(id, p, K) {
+    const x = (clamp(p.x, 0.02, K - 0.02) / K) * 100, y = (p.y / K) * 100, orilla = 47 / K, gato = D.MASCOTAS[(shopItem(id) || {}).id || id] === 'gato';
+    const hasta = Math.max(orilla, y - 26 / K), dx = (hash(id) % 2 ? 1 : -1) * (5 / K), tam = (gato ? 3.2 : 4) / K, n = Math.max(3, Math.round((y - hasta) / (4.6 / K)));
+    const ang = (Math.atan2(dx, -(hasta - y)) * 180) / Math.PI;
+    let html = '';
+    for (let i = 0; i < n; i++) {
+      const u = n > 1 ? i / (n - 1) : 0, lado = i % 2 ? 1 : -1;
+      html += `<i class="pata-altar" aria-hidden="true" style="left:${(x + dx * u + lado * tam * 0.35).toFixed(2)}%;top:${(y - (y - hasta) * u).toFixed(2)}%;width:${tam.toFixed(2)}%;--r:${(ang + lado * 6).toFixed(0)}deg;opacity:${(0.9 - 0.4 * u).toFixed(2)}">${PATA}</i>`;
+    }
+    return html;
+  }
+  function ponerTormenta() {
+    const sky = document.getElementById('sky');
+    if (!sky || sky.querySelector('.t-lienzo')) return;
+    const poner = (tag, cls, html = '') => { const el = document.createElement(tag); el.className = cls; el.innerHTML = html; sky.appendChild(el); return el; };
+    tLienzo = poner('canvas', 't-lienzo');
+    poner('div', 't-huellas', huellasPlaya());
+    poner('div', 't-rayo', RAYO_T);
+    poner('div', 't-flash');
+    tPrev = null; tUlt = 0; tRaf = requestAnimationFrame(dibujarTormenta);
+  }
+  function sacarTormenta() {
+    cancelAnimationFrame(tRaf); tRaf = 0; tLienzo = null; clearTimeout(rayoTT);
+    document.querySelectorAll('#sky .t-lienzo, #sky .t-huellas, #sky .t-rayo, #sky .t-flash').forEach((n) => n.remove());
+    document.body.classList.remove('t-destello');
+  }
+  // Un relámpago cada 8 a 20 segundos (con "reducir movimiento", solo el trueno).
+  function relampagosT(primero) {
+    clearTimeout(rayoTT);
+    if (!tormentaOn) return;
+    rayoTT = setTimeout(() => { relampagoT(); relampagosT(false); }, primero ? 3500 : 8000 + Math.random() * 12000);
+  }
+  function relampagoT() {
+    const b = document.body.classList;
+    if (!tormentaOn || document.hidden || b.contains('kraken')) return;
+    const r = location.hash.slice(1) || 'portada', cerca = Math.random() < 0.4;
+    if (window.KSON && conMusicaT()) KSON.relampago(r === 'portada' ? (cerca ? 0.85 : 0.5) : 0.35);
+    if (sinDestellos) return;
+    const f = document.querySelector('#sky .t-flash'), y = document.querySelector('#sky .t-rayo');
+    if (f) { f.classList.remove('flash'); void f.offsetWidth; f.classList.add('flash'); }
+    b.add('t-destello');
+    setTimeout(() => b.remove('t-destello'), 650);
+    if (cerca && y) {
+      y.style.left = (14 + Math.random() * 72).toFixed(1) + '%';
+      y.classList.remove('cae'); y.classList.toggle('espejo', Math.random() < 0.5); void y.offsetWidth; y.classList.add('cae');
+      setTimeout(() => y.classList.remove('cae'), 700);
+    }
+  }
+  // El mar: el agua se retiró hasta la mitad (queda arena mojada, con charcos que reflejan el cielo y una orilla finita que va y
+  // viene) y en el medio hay un remolino que gira; las rayitas del agua van hacia él. Mirando el mar, 30 cuadros por segundo;
+  // si no, unos 11 (casi no se ve).
+  const CHARCOS = [[0.12, 0.34, 24, 2.6], [0.31, 0.7, 15, 2], [0.69, 0.42, 30, 3.2], [0.88, 0.74, 14, 1.8], [0.5, 0.86, 20, 2.2]];
+  function dibujarTormenta(ts) {
+    tRaf = requestAnimationFrame(dibujarTormenta);
+    const c = tLienzo;
+    if (!c || document.hidden) return;
+    const mirando = document.body.classList.contains('mirando');
+    if (ts - tUlt < (mirando ? 33 : 90)) return;
+    tUlt = ts;
+    const sky = document.getElementById('sky'), mar = sky && sky.querySelector('.sea'), arena = sky && sky.querySelector('.sand');
+    if (!mar || !arena) return;
+    const sr = sky.getBoundingClientRect(), mr = mar.getBoundingClientRect(), ar = arena.getBoundingClientRect();
+    const dpr = Math.min(2, devicePixelRatio || 1), W = sr.width, H = sr.height;
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); tPrev = null; }
+    const g = c.getContext('2d'), top = mr.top - sr.top, alto = mr.height, suelo = ar.top - sr.top, t = Date.now() / 1000;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const y0 = top - 6, y1 = suelo + 34;
+    if (tPrev) g.clearRect(0, tPrev[0], W, tPrev[1] - tPrev[0]);
+    g.clearRect(0, y0, W, y1 - y0);
+    tPrev = [y0, y1];
+    // la arena mojada, desde la orilla nueva (por la mitad del mar) hasta la arena
+    const orilla = top + alto * 0.52;
+    const borde = (x) => orilla + 2.2 * Math.sin(x / 38 + t * 0.9) + 1.3 * Math.sin(x / 15 - t * 1.6);
+    const ag = g.createLinearGradient(0, orilla - 4, 0, y1);
+    ag.addColorStop(0, 'rgba(33, 26, 30, .97)'); ag.addColorStop(0.72, 'rgba(50, 42, 46, .97)'); ag.addColorStop(1, 'rgba(59, 50, 54, 0)');
+    g.fillStyle = ag;
+    g.beginPath(); g.moveTo(0, y1);
+    for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, borde(x));
+    g.lineTo(W + 8, y1); g.closePath(); g.fill();
+    CHARCOS.forEach(([fx, fy, rx, ry]) => {
+      const cy = orilla + 6 + (suelo - orilla) * fy;
+      g.fillStyle = 'rgba(118, 30, 32, .3)'; g.beginPath(); g.ellipse(fx * W, cy, rx, ry, 0, 0, 6.2832); g.fill();
+      g.fillStyle = 'rgba(190, 110, 110, .16)'; g.beginPath(); g.ellipse(fx * W - rx * 0.2, cy - ry * 0.3, rx * 0.5, ry * 0.35, 0, 0, 6.2832); g.fill();
+    });
+    g.strokeStyle = 'rgba(205, 190, 198, .3)'; g.lineWidth = 1.3;
+    g.beginPath(); for (let x = 0; x <= W + 8; x += 8) { if (x) g.lineTo(x, borde(x) + 0.6); else g.moveTo(x, borde(x) + 0.6); } g.stroke();
+    // el remolino
+    const cx = W / 2, cy = top + alto * 0.27, rx = Math.min(W * 0.3, 150), ry = Math.max(7, alto * 0.17);
+    for (let i = 0; i < 16; i++) { // las rayitas del agua que se va hacia el medio
+      const lado = i % 2 ? 1 : -1, fase = (t * (0.11 + (i % 5) * 0.025) + i * 0.137) % 1, d = (1 - fase) * (W / 2 + 24);
+      if (d < rx * 0.45) continue;
+      const yy = top + 3 + (((i * 37) % 10) / 10) * Math.max(4, orilla - top - 8), yv = yy + (cy - yy) * fase * fase;
+      const al = 0.3 * Math.sin(Math.PI * fase) * clamp((d - rx * 0.45) / (rx * 0.5), 0, 1), largo = 6 + 16 * fase;
+      g.strokeStyle = `rgba(190, 176, 186, ${al.toFixed(3)})`; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(cx + lado * d, yv); g.lineTo(cx + lado * (d + largo), yv + (yy - cy) * 0.04); g.stroke();
+    }
+    g.save();
+    g.translate(cx, cy); g.scale(1, ry / rx);
+    const rg = g.createRadialGradient(0, 0, 0, 0, 0, rx);
+    rg.addColorStop(0, 'rgba(0, 0, 0, .96)'); rg.addColorStop(0.3, 'rgba(6, 4, 8, .9)'); rg.addColorStop(0.75, 'rgba(16, 18, 26, .45)'); rg.addColorStop(1, 'rgba(18, 24, 32, 0)');
+    g.fillStyle = rg; g.beginPath(); g.arc(0, 0, rx, 0, 6.2832); g.fill();
+    g.lineCap = 'round'; g.lineWidth = 2;
+    for (let b = 0; b < 5; b++) {
+      g.beginPath();
+      for (let i = 0; i <= 36; i++) {
+        const u = i / 36, r = rx * (0.98 - 0.86 * u), a = b * 1.2566 + u * 4.6 + t * 1.5;
+        if (i) g.lineTo(Math.cos(a) * r, Math.sin(a) * r); else g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      g.strokeStyle = `rgba(178, 160, 172, ${(0.2 + 0.07 * Math.sin(t * 2 + b)).toFixed(3)})`;
+      g.stroke();
+    }
+    g.restore();
+  }
+  // "¡Se escaparon todas nuestras mascotas!": una vez por persona (en la portada, solo mirando el mar).
+  function avisarMascotas() {
+    if (!S.me || !tormentaOn || S.visto('tormenta:mascotas') || document.hidden || fantasma || document.querySelector('.sheet-bg, .cubierta')) return false;
+    const r = location.hash.slice(1) || 'portada';
+    if (r === 'quien' || (r === 'portada' && !document.body.classList.contains('mirando'))) return false;
+    S.marcar('tormenta:mascotas');
+    if (window.KSON) KSON.avisoMascotas();
+    sheet(`<div class="escaparon"><div class="rastro-aviso" aria-hidden="true">${rastro(14, 88, 86, 12, 9, 22, 280, 120, 3)}</div>
+      <h2>¡Se escaparon todas nuestras mascotas!</h2><p>Algo pasa…</p><button class="btn ghost" data-close>Ay, no</button></div>`);
+    return true;
+  }
+  // La botella del mar, con la tormenta: trae un papel mojado, medio borrado.
+  function botellaTormenta() {
+    S.contar('tormenta.botella');
+    const pal = 'Solos no. Somos 8 o no somos nada. La playa, el jueves.'.split(' ');
+    const op = [0.9, 0.55, 1, 1, 0.5, 0.8, 0.42, 0.72, 0.7, 1, 0.6, 1], bl = [0.3, 0.9, 0, 0, 1, 0.4, 1.2, 0.5, 0.6, 0, 0.7, 0];
+    sheet(`<div class="nota-mojada"><div class="eyebrow">Una botella en el mar</div><div class="papel"><p>${pal.map((w, i) => `<span style="opacity:${op[i]};filter:blur(${bl[i]}px)">${esc(w)}</span>`).join(' ')}</p></div>
+      <button class="btn ghost" data-close>Soltarla</button></div>`);
+  }
+  document.addEventListener('visibilitychange', () => { sonidoTormenta(); if (!document.hidden) revisarTormenta(); });
+  setInterval(() => { if (!document.hidden) revisarTormenta(); }, 2000);
 
   // Cambios de los demás en vivo: la pantalla ya no se vuelve a dibujar sola (con cada cosa que hacía cualquiera se movía
   // el scroll); se ven al deslizar hacia abajo estando arriba de todo, o al cambiar de sección.

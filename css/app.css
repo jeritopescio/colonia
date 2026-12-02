@@ -1253,3 +1253,54 @@ body.h-cine .barra-boss, body.h-cine .botella-mirar { opacity: 0; pointer-events
 @keyframes cubierta-entra { from { opacity: 0; } }
 @keyframes cubierta-mece { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg) translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { body.h-final #sky .ola-a, body.h-final #sky .ola-b { animation-duration: 10s; } .cubierta.sin-img .cubierta-img img { animation: none; } }
+
+/* ---------- La tormenta (del Holandés del 2/12 al kraken) ----------
+   El cielo y el mar los pinta sky.js (paleta de tormenta); acá: nubes negras, la orilla sin espuma (el agua se retiró), el lienzo
+   del remolino, el relámpago (cielo, arena, gente, cosas y altarcitos se iluminan un instante), las huellitas y la botella. */
+body.tormenta #gaviotas { opacity: 0; }
+body.tormenta .clouds i { background: #1c1216; opacity: .85; }
+body.tormenta.t-destello .clouds i { background: #6e5060; }
+body.tormenta #sky .orilla { opacity: 0; transition: opacity 3s; }
+#sky .t-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+#sky .t-flash { position: absolute; inset: 0; z-index: 9; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 90% 60% at 50% 28%, rgba(236, 226, 255, .55), rgba(214, 200, 240, .2) 60%, rgba(214, 200, 240, .1)); }
+#sky .t-flash.flash { animation: relampago .6s ease-out; }
+#sky .t-rayo { position: absolute; z-index: 8; top: 5%; height: 58%; width: 40px; transform: translateX(-50%); pointer-events: none; opacity: 0; }
+body.mirando #sky .t-rayo { top: 3%; height: 46%; }
+#sky .t-rayo.espejo { transform: translateX(-50%) scaleX(-1); }
+#sky .t-rayo svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: #f6f3ff; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 4px #e0c9ff) drop-shadow(0 0 10px rgba(220, 180, 255, .8)); }
+#sky .t-rayo .rama { stroke-width: 1.6; }
+#sky .t-rayo.cae { animation: rayo .6s ease-out forwards; }
+#sky .t-huellas { position: absolute; left: 0; right: 0; top: 81%; height: 39%; z-index: 4; pointer-events: none; transition: transform 1.6s cubic-bezier(.4, 0, .2, 1); }
+body.mirando #sky .t-huellas { transform: translateY(-20vh); transform: translateY(-20lvh); }
+#sky .t-huellas i, .rastro-aviso i { position: absolute; width: var(--s); height: var(--s); transform: translate(-50%, -50%) rotate(var(--r)); color: rgba(10, 6, 8, .72); }
+#sky .t-huellas svg, .rastro-aviso svg, .altar .pata-altar svg { display: block; width: 100%; height: 100%; fill: currentColor; }
+/* todo lo que está en la playa queda en penumbra (menos la gente, que se oscurece aparte) y con el relámpago se ilumina */
+body.tormenta #sky > :not(.sky-grad):not(.stars):not(.sun):not(.clouds):not(.rain):not(.sand):not(.sea):not(.orilla):not(.personita):not(.t-lienzo):not(.t-flash):not(.t-rayo):not(.t-huellas):not(.k-lienzo) { filter: brightness(.55) saturate(.65); transition: filter .15s; }
+body.tormenta.t-destello #sky > :not(.sky-grad):not(.stars):not(.sun):not(.clouds):not(.rain):not(.sand):not(.sea):not(.orilla):not(.personita):not(.t-lienzo):not(.t-flash):not(.t-rayo):not(.t-huellas):not(.k-lienzo) { filter: brightness(1.05) saturate(.8); }
+body.tormenta #sky .personita svg { filter: brightness(.8) saturate(.75); transition: filter .15s; }
+body.tormenta.t-destello #sky .personita svg { filter: brightness(1.08) saturate(.85); }
+/* los altarcitos: el mismo cielo (los pintados, teñidos), las cosas en penumbra, y el relámpago */
+body.tormenta .altar.pintado .mundo::before { background: linear-gradient(180deg, #2a0c11 0%, #7a2a2c calc(30% / var(--v, 1)), #4c3c42 calc(36% / var(--v, 1)), #5c4c52 100%), var(--fondo, url(../img/altar/fondo.webp?v=2)) top center / 100% auto no-repeat, #f5dfc2; background-blend-mode: multiply; }
+body.tormenta .altar.pintado .arena-lote { background: linear-gradient(#5c4c52, #5c4c52), var(--arena) center 6px / 100% auto repeat-y, #f5dfc2; background-blend-mode: multiply; }
+body.tormenta .altar.pintado.ancho { background: linear-gradient(#3a1418 50%, #4a3c42 50%); }
+body.tormenta .altar .nube { background: #2a1a20; }
+body.tormenta .mundo::after { opacity: .2; }
+body.tormenta .altar .it .art { filter: brightness(.66) saturate(.7); transition: filter .12s; }
+body.tormenta.t-destello .altar .it .art { filter: brightness(1.05) saturate(.85); }
+body.tormenta .altar::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 100% 70% at 50% 18%, rgba(236, 226, 255, .5), rgba(214, 200, 240, .14)); }
+body.tormenta.t-destello .altar::after { animation: relampago .6s ease-out; }
+.altar .pata-altar { position: absolute; z-index: 2; aspect-ratio: 1; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); color: rgba(16, 8, 12, .8); pointer-events: none; }
+/* la botella del mar se mece y brilla un poco: trae algo */
+body.tormenta .botella-mirar { opacity: 1; animation: botella-t 2.6s ease-in-out infinite alternate; box-shadow: 0 0 12px rgba(255, 214, 170, .45); }
+@keyframes botella-t { from { transform: translateY(0) rotate(-7deg); } to { transform: translateY(-4px) rotate(6deg); } }
+.nota-mojada { display: grid; gap: 14px; justify-items: center; text-align: center; }
+.nota-mojada .papel { position: relative; width: min(100%, 300px); padding: 26px 22px; border-radius: 6px 10px 7px 12px; transform: rotate(-1.5deg); color: #3b2f3a;
+  background: radial-gradient(ellipse 40% 30% at 22% 30%, rgba(120, 104, 90, .22), transparent 70%), radial-gradient(ellipse 35% 28% at 78% 72%, rgba(120, 104, 90, .2), transparent 70%), radial-gradient(ellipse 60% 40% at 60% 20%, rgba(255, 255, 255, .35), transparent 70%), #e6dccb;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .08), inset 0 0 22px rgba(110, 90, 70, .28); }
+.nota-mojada .papel p { margin: 0; font-family: var(--display); font-size: 1.35rem; line-height: 1.45; }
+.escaparon { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.escaparon h2 { margin: 0; }
+.escaparon p { margin: 0 0 6px; font-style: italic; opacity: .8; }
+.rastro-aviso { position: relative; width: 280px; max-width: 100%; height: 120px; }
+.rastro-aviso i { color: var(--ink); opacity: .5; }
+@media (prefers-reduced-motion: reduce) { body.tormenta .botella-mirar { animation: none; } }

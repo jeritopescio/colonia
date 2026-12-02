@@ -390,6 +390,22 @@ window.STORE = (function () {
   const diaBarco = () => { const hoy = window.SKY.arDate(); if (demoFinal) return hoy; const antes = window.SKY.arDate(new Date(window.SKY.arNow().getTime() - HORA)); return antes === DIA_FINAL ? DIA_FINAL : hoy; };
   const esFinal = () => demoFinal || diaBarco() === DIA_FINAL;
   const achBarco = (pid) => (!pid || pid === s.me ? s.ach : live ? (((s.cache.players[pid] || {}).datos || {}).ach || {}) : {});
+  // La tormenta: arranca cuando termina el Holandés del 2/12 (lo hunden, o se escapa por segunda vez, o a la 1 de la mañana
+  // del 3/12 pase lo que pase) y dura hasta que alguien le gana al kraken (o hasta el viernes 4, cuando arranca el viaje).
+  // Se mira con los datos de todos. En el modo demo se prueba con ?tormenta.
+  const TORMENTA_YA = '2026-12-03T01:00', TORMENTA_FIN = '2026-12-04T00:00';
+  const demoTormenta = !live && /[?&]tormenta(&|=|$)/.test(location.search);
+  const deTodos = (campo) => [s[campo] || {}].concat(live ? Object.values(s.cache.players).map((r) => ((r || {}).datos || {})[campo] || {}) : []);
+  const tormenta = () => {
+    if (!demoTormenta && window.SKY.arNow().toISOString().slice(0, 16) >= TORMENTA_FIN) return false;
+    if (deTodos('cuentas').some((c) => (c['kraken.ganado'] || 0) > 0)) return false;
+    if (demoTormenta || window.SKY.arNow().toISOString().slice(0, 16) >= TORMENTA_YA) return true;
+    const achs = deTodos('ach');
+    if (achs.some((a) => a['barco:' + DIA_FINAL] || (+a['barcoVueltas:' + DIA_FINAL] || 0) >= 2)) return true;
+    // dos vueltas perdidas por gente distinta: las horas en que se escapó quedan separadas (vuelve recién a la hora)
+    const ts = achs.map((a) => +a['barcoPerdioT:' + DIA_FINAL] || 0).filter(Boolean);
+    return ts.length > 1 && Math.max(...ts) - Math.min(...ts) > 1800e3;
+  };
 
   const api = {
     live, ready,
@@ -791,7 +807,7 @@ window.STORE = (function () {
     // Cosas que se ven una sola vez por persona (también desde otro celu): se anotan en ach.
     visto(k) { return !!s.ach[k]; },
     // El Holandés Laburante: si alguien ya lo hundió hoy (mientras esté mirando el mar, no vuelve), y el premio de cada uno.
-    diaBarco, esFinal,
+    diaBarco, esFinal, tormenta,
     hundioHoy(pid) { return !!achBarco(pid)['barco:' + diaBarco()]; },
     barcoPrimero() { return s.ach['barco:primero'] || null; },
     // Se escapó hoy y todavía no puede volver (el del 2/12 vuelve a la hora).
@@ -835,6 +851,7 @@ window.STORE = (function () {
       s.ach['barcoPerdio:' + hoy] = previos.concat(items).join(',') || 'nada';
       s.ach['barcoPerdioT:' + hoy] = Date.now();
       s.ach['barcoMonedas:' + hoy] = (+s.ach['barcoMonedas:' + hoy] || 0) + c;
+      s.ach['barcoVueltas:' + hoy] = (+s.ach['barcoVueltas:' + hoy] || 0) + 1; // dos vueltas perdidas el 2/12: arranca la tormenta
       api.contar('mar.robos');
       save(); pushMe();
       return { items, c, vuelve: final ? Date.now() + HORA : 0 };

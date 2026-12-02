@@ -81,7 +81,9 @@
   const GREY = { despejado: 0, ventoso: 0.05, 'algo nublado': 0.18, nublado: 0.42, niebla: 0.5, llovizna: 0.5, lluvia: 0.58, tormenta: 0.7 };
   const CLOUDS = { despejado: 0, ventoso: 2, 'algo nublado': 3, nublado: 6, niebla: 5, llovizna: 6, lluvia: 7, tormenta: 8 };
 
-  const SKY = { weather: null, override: { minute: null, kind: null }, listeners: [] };
+  // La tormenta del miércoles al jueves (la prende la app): cielo de negro a rojo oscuro, mar negro y arena apagada.
+  const TORMENTA = ['#060407', '#2b080c', '#7a1a1c', '#121820', '#3b3236'];
+  const SKY = { weather: null, override: { minute: null, kind: null, tormenta: false }, listeners: [] };
 
   async function fetchWeather() {
     const p = place();
@@ -110,7 +112,7 @@
     const w = SKY.weather;
     if (w && w.day === arDate() && w.rise) { s.rise = w.rise; s.set = w.set; s.noon = (w.rise + w.set) / 2; }
     const minute = SKY.override.minute ?? arMinute();
-    const kind = SKY.override.kind || (SKY.weather && SKY.weather.kind) || 'despejado';
+    const kind = SKY.override.kind || (SKY.override.tormenta && 'tormenta') || (SKY.weather && SKY.weather.kind) || 'despejado';
     return { place: p, sun: s, minute, kind, weather: SKY.weather };
   }
 
@@ -230,10 +232,11 @@
 
   function paint() {
     const S = state();
-    let pal = palette(S.minute, S.sun);
-    const g = GREY[S.kind] || 0;
+    const T = SKY.override.tormenta;
+    let pal = T ? TORMENTA.slice() : palette(S.minute, S.sun);
+    const g = T ? 1 : GREY[S.kind] || 0;
     const dark = lum(pal[0]) < 0.4;
-    if (g) pal = pal.map((c) => mix(c, dark ? '#343a52' : '#c4cad4', g));
+    if (g && !T) pal = pal.map((c) => mix(c, dark ? '#343a52' : '#c4cad4', g));
     const root = document.documentElement;
     ['--sky-top', '--sky-mid', '--sky-hor', '--sea', '--sand'].forEach((v, i) => root.style.setProperty(v, pal[i]));
     const isDark = lum(pal[0]) < 0.42;
