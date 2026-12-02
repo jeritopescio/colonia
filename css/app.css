@@ -1173,6 +1173,15 @@ body.k-brava #sky .ola-b { animation-duration: 3.2s; }
 #sky .personita.k-forceja svg { animation: k-forceja .18s ease-out; }
 @keyframes k-agarrada { from { transform: translateY(-2px) rotate(-5deg); } to { transform: translateY(-5px) rotate(5deg); } }
 @keyframes k-forceja { 50% { transform: translateY(-12px) scale(1.08); } }
+/* con el kraken corren (las piernas van más rápido), tiran piedritas (el bracito) y se ponen rojas cuando las agarran */
+body.kraken #sky .personita.camina .pierna { animation-duration: .15s; }
+body.kraken #sky .personita.camina .pierna.d { animation-delay: -.15s; }
+body.kraken #sky .personita.camina .respira { animation-duration: .3s; }
+#sky .personita.k-tira svg { animation: k-tira .26s ease-out; transform-origin: 50% 100%; }
+@keyframes k-tira { 40% { transform: translateY(-2px) rotate(-6deg) scaleY(1.04); } }
+#sky .personita.k-roja svg { animation: k-roja .9s ease-out; }
+#sky .personita.k-agarrada.k-roja svg { animation: k-roja .9s ease-out, k-agarrada .3s ease-in-out infinite alternate; transform-origin: 50% 55%; }
+@keyframes k-roja { 0%, 36%, 72% { filter: sepia(1) saturate(8) hue-rotate(-40deg) drop-shadow(0 0 3px rgba(255, 36, 48, .95)); } 18%, 54%, 100% { filter: none; } }
 #sky .personita .k-excl { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); font: 700 1.8rem/1 var(--display); color: #ff5c7a; text-shadow: 0 0 4px #1d1a2b, 0 2px 0 #1d1a2b; pointer-events: none; animation: k-excl .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes k-excl { from { opacity: 0; transform: translate(-50%, 8px) scale(.3); } }
 .k-cartel { position: absolute; left: 50%; top: calc(112px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 5px 14px; border-radius: 99px; background: color-mix(in srgb, #1d1a2b 72%, transparent); box-shadow: 0 0 0 1.5px rgba(160, 110, 220, .5); color: #f3e9ff; font-family: var(--display); font-size: .95rem; white-space: nowrap; pointer-events: none; transition: opacity .9s; }
@@ -1198,4 +1207,4 @@ body.k-brava #sky .ola-b { animation-duration: 3.2s; }
 .k-final span { display: block; margin-top: 6px; font-family: Georgia, "Times New Roman", serif; font-style: italic; color: #e6dcff; }
 .k-final em { display: block; margin-top: 8px; font-style: normal; font-size: .95rem; color: #ffc6d6; }
 .k-final.perdio b { color: #ff8da1; }
-@media (prefers-reduced-motion: reduce) { .k-voz.grito { animation: k-voz .5s ease-out both; } #sky .personita.k-agarrada svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .k-voz.grito { animation: k-voz .5s ease-out both; } #sky .personita.k-agarrada svg, #sky .personita.k-tira svg { animation: none; } #sky .personita.k-agarrada.k-roja svg { animation: k-roja .9s ease-out; } }

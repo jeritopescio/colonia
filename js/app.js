@@ -2800,7 +2800,7 @@
   }
   function moverA(p, x, y, luego) {
     y = clamp(y == null ? p.y : y, Y_ORILLA, Y_CERCA);
-    const seg = Math.hypot(x - p.x, ((y - p.y) * REF_H) / REF_W) * PASO_MAR;
+    const seg = Math.hypot(x - p.x, ((y - p.y) * REF_H) / REF_W) * PASO_MAR * (window.KRAKEN && KRAKEN.activo() ? 0.24 : 1); // con el kraken, corren
     clearTimeout(p.fin);
     if (seg < 0.05) { if (luego) luego(); return; }
     p.el.style.setProperty('--andar', seg.toFixed(2) + 's');
@@ -2836,7 +2836,7 @@
   }
   // Va a sentarse: a la ronda o a la lona si las hay; si no, al lado de quien esté sentado más cerca; si no, ahí mismo.
   function irASentarse(p) {
-    if (fantasma) return; // con el barco fantasma nadie se sienta
+    if (fantasma || (window.KRAKEN && KRAKEN.activo())) return; // con el barco fantasma o el kraken nadie se sienta
     p.ordenada = true;
     const l = asiento(p);
     if (l) {
@@ -2864,6 +2864,11 @@
     if (!p.el.isConnected) return;
     if (p.agua) return despues(8000); // en el agua no camina ni se sienta
     if (fantasma) return despues(5000); // con el barco fantasma se quedan paradas
+    if (window.KRAKEN && KRAKEN.activo()) { // con el kraken nadie se sienta: corren aterradas de un lado a otro
+      if (p.sentada || p.vaASentarse) { p.vaASentarse = false; sentar(p, false); }
+      if (!KRAKEN.agarrada(p.pid)) andarA(p, 8 + Math.random() * 84, Y_ORILLA + 1 + Math.random() * (Y_CERCA - Y_ORILLA - 2));
+      return despues(1800 + Math.random() * 2600);
+    }
     const r = Math.random(), casa = casas()[p.pid], lado = () => (Math.random() < 0.5 ? 'mira-i' : 'mira-d');
     if (p.falsa && p.sentada) { if (r < 0.3) levantarse(p); else if (r < 0.55) mirarA(p, lado(), 1800 + Math.random() * 1500); return despues(8000 + Math.random() * 6000); }
     if (p.ordenada || p.vaASentarse) { if (r < 0.35) mirarA(p, lado(), 1800 + Math.random() * 1500); return despues(7000 + Math.random() * 6000); }
@@ -2886,6 +2891,7 @@
     const el = [...document.querySelectorAll('#sky .personita')].find((n) => { const r = n.getBoundingClientRect(); return x > r.left - 14 && x < r.right + 14 && y > r.top - 16 && y < r.bottom + 10; });
     const p = el && escena.get(el.dataset.pid);
     if (!p) return false;
+    if (window.KRAKEN && KRAKEN.activo()) return true; // con el kraken nadie se sienta ni saluda
     const yo = escena.get(yoEnElMar());
     if (p === yo) {
       SONIDO.plop();
@@ -4578,7 +4584,17 @@
   if (PROTO) window.__personitas = { PERSONITAS, personitaSVG, paletaPersonita }; // para armar muestras en el modo demo
   if (PROTO) window.__prueba = { capsulaHTML, escribirCapsula, leerCapsula, horaHTML, abrirPremios, ganadoresPremios, verWrapped };
   if (PROTO) window.__mar = { recibir: recibirMar, explicar: explicarEchado, delfin, sirena: () => { if (!solo) solo = { d: 0 }; sirena(); }, escapar: () => fantasma && fantasma.inicio && escaparse(fantasma), barco: () => fantasma && { inicio: fantasma.inicio, nv: fantasma.nv, perros: fantasma.perros, gatos: fantasma.gatos, vm: fantasma.vm, vida: vidaDe(fantasma), dura: fantasma.rg.dura, cada: cadaDe(fantasma), atrapados: [...escena.keys()].filter((id) => mareado(fantasma, id)), yo: fantasma.yoAtrapado && fantasma.yoAtrapado.n, pos: posBarco(Date.now()), mios: fantasma.mios, hundido: !!fantasma.hundido, escapo: !!fantasma.escapo } }; // para probar en el modo demo
-  if (window.KRAKEN) KRAKEN.iniciar({ escena, yo: yoEnElMar, nombre: nombreMar, S, chispas, globito, saludar, corazon, hash, prueba: PROTO, nivelPrueba: NIVEL_PRUEBA });
+  if (window.KRAKEN) KRAKEN.iniciar({ escena, yo: yoEnElMar, nombre: nombreMar, S, chispas, globito, saludar, corazon, hash, prueba: PROTO, nivelPrueba: NIVEL_PRUEBA,
+    // que las tuyas (y las de prueba) se pongan a correr ya, sin esperar su próximo turno
+    despertar: () => escena.forEach((p) => { if (p.mia && p.el.isConnected && !p.agua) { clearTimeout(p.t); vivir(p); } }),
+    // la agarró: se frena donde está (aunque iba corriendo)
+    quieta: (p) => {
+      if (!p || !p.el.isConnected || p.agua) return;
+      const sky = document.getElementById('sky'), cs = getComputedStyle(p.el), x = (parseFloat(cs.left) / sky.clientWidth) * 100, y = (parseFloat(cs.top) / sky.clientHeight) * 100;
+      clearTimeout(p.fin); p.el.classList.remove('camina'); p.el.style.setProperty('--andar', '0s');
+      if (isFinite(x) && isFinite(y)) { p.x = x; p.y = clamp(y, Y_ORILLA, Y_CERCA); }
+      p.anda = null; ubicar(p); publicar(p);
+    } });
 
   // A quien le desaprueban una foto (o la recupera) le llega el aviso con lo que perdió o volvió.
   function avisarDesaprobadas(cambios) {

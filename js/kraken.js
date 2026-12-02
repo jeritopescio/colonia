@@ -24,9 +24,11 @@ window.KRAKEN = (function () {
   const SUSTOS = ['😱', '😨', '😰', '🫣', '😳', '‼️'], GRITOS = ['¡Ayuda!', '¡Suéltenme!', '😵', '¡Auxilio!'];
   const VIOLETA = ['#b48ae0', '#7a3fb0', '#e9d8ff', '#ffe39a'], AMARILLO = ['#fff2c8', '#ffe39a', '#ffc857', '#ffffff'], GRIS = ['#8a8494', '#5d5866', '#c9c4d1'];
   const BORDE = '#2a2133', BORDE2 = 'rgba(72, 60, 88, .55)', BRILLO = 'rgba(92, 78, 112, .45)', NEGRO = '#0b090f';
-  const PUNTO = 'rgba(212, 186, 88, .85)', PUNTO_C = 'rgba(255, 255, 255, .9)';
+  const CUERPO = '#191322', CARA = 'rgba(52, 104, 100, .5)', CARA_C = 'rgba(96, 76, 150, .45)', VENTOSA = '#0c1514';
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const suave = (v) => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
+  const mezcla = (x) => { x ^= x >>> 16; x = Math.imul(x, 0x7feb352d); x ^= x >>> 15; x = Math.imul(x, 0x846ca68b); x ^= x >>> 16; return x >>> 0; };
+  const azar = (...p) => p.reduce((h, v) => mezcla((h ^ A.hash(String(v))) >>> 0), 0x9e3779b9);
   // Las formas salen de una semilla fija: en todos los celus el kraken es el mismo.
   let semilla = 7;
   const rnd = () => ((semilla = (semilla * 16807) % 2147483647) - 1) / 2147483646;
@@ -38,6 +40,7 @@ window.KRAKEN = (function () {
   const yo = () => A.yo();
   const gente = () => [...A.escena.keys()];
   const capa = () => document.querySelector('.mirar-capa');
+  const c0 = () => k.atras.getContext('2d');
   const cielo = () => document.getElementById('sky');
   const enviar = (m) => { try { A.S.enviarMar(Object.assign({ pi: k && k.pi }, m)); } catch (e) { /* sin red */ } };
   const son = (fn, ...a) => { try { return window.KSON && KSON[fn] ? KSON[fn](...a) : null; } catch (e) { return null; } };
@@ -64,7 +67,7 @@ window.KRAKEN = (function () {
   function armar() {
     k = { fase: 'espera', contados: [], ultCuenta: 0, aguaT: 0, pi: 0, n: MIN, hechos: new Set(), mios: cero(), otros: {}, mandado: '', mandadoT: 0,
       agarres: new Map(), yoAtr: null, lib: {}, cap: { e3: -1, e4: -1, e5: -1 }, t4: 0, t5: 0, fin: 0, gano: false, muertos: {}, todosDesde: 0,
-      sustos: {}, flash: 0, sacude: 0, rayoT: 0, geo: null, geoT: 0, espinas: [], cabeza: null, msg: null, musica: undefined, callado: false, golpes: 0, ultT: Date.now() };
+      sustos: {}, flash: 0, sacude: 0, rayoT: 0, geo: null, geoT: 0, espinas: [], cabeza: null, ojoPos: null, piedras: [], rojo: {}, msg: null, musica: undefined, callado: false, golpes: 0, ultT: Date.now() };
     k.atras = lienzo('k-atras'); k.frente = lienzo('k-frente');
     document.body.classList.add('kraken'); // sin gaviotas desde que empieza a juntarse la gente
     k.reloj = setInterval(tick, 200);
@@ -77,7 +80,7 @@ window.KRAKEN = (function () {
     clearInterval(k.reloj); cancelAnimationFrame(k.raf);
     if (k.golpes) contar('kraken.golpes', k.golpes);
     document.querySelectorAll('.k-lienzo, .k-cartel, .k-poema, .k-voz, .k-cuenta, .k-barra, .k-atrapado, .k-final').forEach((n) => n.remove());
-    document.querySelectorAll('#sky .personita').forEach((el) => { el.classList.remove('k-oculta', 'k-agarrada', 'k-forceja'); el.querySelectorAll('.k-excl').forEach((n) => n.remove()); });
+    document.querySelectorAll('#sky .personita').forEach((el) => { el.classList.remove('k-oculta', 'k-agarrada', 'k-forceja', 'k-roja', 'k-tira'); el.querySelectorAll('.k-excl').forEach((n) => n.remove()); });
     document.body.classList.remove('kraken', 'k-solos', 'k-brava');
     if (k.callado) callar(false);
     son('parar');
@@ -142,6 +145,7 @@ window.KRAKEN = (function () {
     if (!k.aguaT) k.aguaT = pi - 8000;
     A.escena.forEach((p) => { if (p.el.classList.contains('k-oculta')) { p.el.classList.remove('k-oculta'); aparecer(p.el); } });
     if (mio) enviar({ t: 'k-pi', pi, n: k.n });
+    if (A.despertar) A.despertar(); // se ponen a correr
   }
 
   // ---------- etapa 2: sale ----------
@@ -251,9 +255,13 @@ window.KRAKEN = (function () {
     if (t - (s + j * c) < 1500) capturar(f, j, t);
   }
   function capturar(f, j, t) {
-    const h = f + ':' + j;
-    const libres = gente().filter((id) => !k.agarres.has(id)).sort((a, b) => A.hash(a + h) - A.hash(b + h));
-    const v = libres[0], p = v && A.escena.get(v);
+    const h = f + ':' + j, todos = gente(), n = todos.length;
+    if (!n) return;
+    // por rondas: en cada ronda agarra una vez a cada uno, en un orden mezclado distinto (igual en todos los celus)
+    const ronda = Math.floor(j / n), orden = todos.slice().sort((a, b) => azar(a, f, ronda) - azar(b, f, ronda) || (a < b ? -1 : 1));
+    let v = null;
+    for (let m = 0; m < n && !v; m++) { const id = orden[(j + m) % n]; if (!k.agarres.has(id)) v = id; }
+    const p = v && A.escena.get(v);
     if (!p) return;
     const a = { h, f, tipo: f === 'e3' ? 'b' : f === 'e4' ? 'x' : 'd', desde: t, visto: t, lado: p.x < 50 ? -1 : 1, n: 0, ayuda: 0, grito: t };
     if (f === 'e3') {
@@ -275,10 +283,15 @@ window.KRAKEN = (function () {
     k.agarres.set(pid, a);
     if (ya) return;
     const p = A.escena.get(pid);
-    if (p) { p.el.classList.add('k-agarrada'); if (pid !== yo()) A.globito(p, a.tipo === 'b' ? '¡Ayuda!' : '¡Suéltenme!'); }
+    if (p) {
+      if (A.quieta) A.quieta(p);
+      if (pid !== yo()) A.globito(p, a.tipo === 'b' ? '¡Ayuda!' : a.tipo === 'd' ? '😵' : '¡Suéltenme!');
+      luego(a.tipo === 'd' ? 150 : a.tipo === 'b' ? 950 : 570, () => { if (k.agarres.get(pid) === a) { p.el.classList.add('k-agarrada'); roja(p.el); } });
+    }
     son('agarra');
-    if (pid !== yo()) pista(a.tipo === 'b' ? `¡Agarró a ${A.nombre(pid)}! Pegale a ese tentáculo` : `¡Agarró a ${A.nombre(pid)}! Tocalo para soltarlo`, 3500);
+    if (pid !== yo()) pista(a.tipo === 'b' ? `¡Agarró a ${A.nombre(pid)}! Pegale a ese tentáculo` : a.tipo === 'd' ? `¡Aturdió a ${A.nombre(pid)}! Tocalo para despertarlo` : `¡Agarró a ${A.nombre(pid)}! Tocalo para soltarlo`, 3500);
   }
+  function roja(el) { el.classList.remove('k-roja'); void el.offsetWidth; el.classList.add('k-roja'); clearTimeout(el.kRoja); el.kRoja = setTimeout(() => el.classList.remove('k-roja'), 950); }
   function sacar(pid, conSonido = true) {
     const a = k.agarres.get(pid);
     if (!a) return;
@@ -316,12 +329,13 @@ window.KRAKEN = (function () {
     A.escena.forEach((p, id) => {
       if (!p.falsa || k.agarres.has(id)) return;
       const v6 = Math.floor(t / 6000);
-      if (A.hash(id + v6) % 6 === 0) return; // se distrajo
+      if (azar(id, v6) % 6 === 0) return; // se distrajo
       const ritmo = 3 + ((A.hash(id) % 100) / 100) * 2; // como la gente: de 3 a 5 toques por segundo
-      const v5 = Math.floor(t / 5000);
-      if (presos.length && A.hash(id + v5) % 3) { // dos de cada tres van a soltar a alguien
-        const [pid, a] = presos[A.hash(id + 'x' + v5) % presos.length], n = (ritmo * dt) / 1000;
+      const v5 = Math.floor(t / 5000), cada = 300 + (A.hash(id) % 160);
+      if (presos.length && azar(id, 'ayuda', v5) % 3) { // dos de cada tres van a soltar a alguien
+        const [pid, a] = presos[azar(id, 'x', v5) % presos.length], n = (ritmo * dt) / 1000, q = A.escena.get(pid), g = k.geo;
         if (pid === yoId) { if (k.yoAtr) k.yoAtr.por[id] = (k.yoAtr.por[id] || 0) + n; } else a.ayuda += n;
+        if (q && g) { const r = q.el.getBoundingClientRect(); tirar(id, r.left + r.width / 2 - g.sx + (Math.random() - 0.5) * 8, r.top + r.height * 0.55 - g.sy, null, t, cada, false); }
         return;
       }
       let c = 'dios', x = 1;
@@ -329,20 +343,14 @@ window.KRAKEN = (function () {
         const lista = conAlguien.length ? conAlguien : vivos;
         if (!lista.length) return;
         const flojo = lista.reduce((m, i) => (vida('t' + i) < vida('t' + m) ? i : m), lista[0]);
-        c = 't' + (A.hash(id + v6 * 7) % 5 ? flojo : lista[A.hash(id + v6) % lista.length]); // casi siempre al más golpeado
+        c = 't' + (azar(id, 'f', v6) % 5 ? flojo : lista[azar(id, 'l', v6) % lista.length]); // casi siempre al más golpeado
       }
       else if (k.fase === 'e4') { c = 'ojo'; x = ojoAbierto(t) ? 2 : 1; }
       const o = k.otros[id] || (k.otros[id] = cero());
       o[c] += (ritmo * dt * x) / 1000;
-      chispaDe(id, t);
+      const b = blanco(c);
+      if (b) tirar(id, b[0], b[1], c, t, cada, false);
     });
-  }
-  function chispaDe(pid, t) {
-    const p = A.escena.get(pid);
-    if (!p || !p.el.isConnected || t - (p.chispaK || 0) < 480) return;
-    p.chispaK = t;
-    const r = p.el.getBoundingClientRect();
-    A.chispas(r.left + r.width / 2, r.top - 4, 3, VIOLETA);
   }
   function mandarGolpes(t) {
     const s = JSON.stringify(k.mios);
@@ -397,6 +405,7 @@ window.KRAKEN = (function () {
         if (l.n < LIBERAR) l.n++;
         son('golpeTentaculo');
         A.chispas(x, y, 6, AMARILLO);
+        if (k.geo) tirar(yo(), x - k.geo.sx, y - k.geo.sy, null, t, 90, true);
       }
       return true;
     }
@@ -411,6 +420,8 @@ window.KRAKEN = (function () {
   }
   function pegar(c, d, x, y, t) {
     k.mios[c] += d; k.sacude = t; k.golpes++;
+    marcarRojo(c, t, true);
+    if (k.geo) tirar(yo(), x - k.geo.sx, y - k.geo.sy, null, t, 90, true);
     if (c === 'ojo') son(d > 1 ? 'ojoAbierto' : 'ojoCerrado'); else son('golpeTentaculo');
     A.chispas(x, y, d > 1 ? 14 : 7, d > 1 ? AMARILLO : VIOLETA);
   }
@@ -455,8 +466,10 @@ window.KRAKEN = (function () {
     if (!k.pi || m.pi == null || Math.abs(m.pi - k.pi) > 30000) return;
     if (m.t === 'k-golpes') {
       const o = k.otros[m.de] || (k.otros[m.de] = cero());
-      CLAVES.forEach((c) => { o[c] = Math.max(o[c], +(m.d && m.d[c]) || 0); });
-      chispaDe(m.de, t);
+      let subio = null;
+      CLAVES.forEach((c) => { const v = +(m.d && m.d[c]) || 0; if (v > o[c]) { if (!subio) subio = c; o[c] = v; } });
+      const b = subio && blanco(subio);
+      if (b) tirar(m.de, b[0], b[1], subio, t, 240, false);
       return;
     }
     if (m.t === 'k-fase') { adoptarFase(m.f, m.ft); return; }
@@ -470,6 +483,8 @@ window.KRAKEN = (function () {
     }
     if (m.t === 'k-libre') { const a = k.agarres.get(m.de); if (a && (!m.h || a.h === m.h)) sacar(m.de); return; }
     if (m.t === 'k-libera') {
+      const q = A.escena.get(m.a), g = k.geo;
+      if (q && g && m.a !== m.de) { const r = q.el.getBoundingClientRect(); tirar(m.de, r.left + r.width / 2 - g.sx, r.top + r.height * 0.55 - g.sy, null, t, 240, false); }
       const y = k.yoAtr, a = k.agarres.get(yo());
       if (y && a && m.a === yo() && m.h === a.h) y.por[m.de] = Math.max(y.por[m.de] || 0, Math.min(LIBERAR, +m.n || 0));
       return;
@@ -527,7 +542,7 @@ window.KRAKEN = (function () {
       if (m.dataset.c !== clave) {
         m.dataset.c = clave;
         m.innerHTML = a.tipo === 'b' ? '<b>😵</b>¡Te agarró un tentáculo!<span>Que los demás le peguen a ese tentáculo</span>'
-          : `<b>😵</b>¡Te agarró!<span class="lib-yo"><i style="width:${n}%"></i></span><span>Tus amigos te sueltan tocándote</span>`;
+          : `<b>😵</b>${a.tipo === 'd' ? '¡Te aturdió!' : '¡Te agarró!'}<span class="lib-yo"><i style="width:${Math.round(100 * (1 - n / LIBERAR))}%"></i></span><span>${a.tipo === 'd' ? 'Tus amigos te despiertan tocándote' : 'Tus amigos te sueltan tocándote'}</span>`;
       }
     } else if (m) m.remove();
   }
@@ -556,11 +571,10 @@ window.KRAKEN = (function () {
     fondo(a, g, t);
     const pz = pose(g, t);
     k.espinas = [];
-    k.brazos = new Set();
-    if (pz && k.t5) k.agarres.forEach((x, pid) => { const p = A.escena.get(pid); if (x.tipo === 'd' && p) { const r = p.el.getBoundingClientRect(); k.brazos.add(brazoDe(r.left + r.width / 2 - g.sx, pz)); } });
-    if (pz) { tentaculos(a, g, t, pz); cabeza(a, g, t, pz); } else k.cabeza = null;
+    if (pz) cuerpo(a, g, t, pz); else { k.cabeza = null; k.ojoPos = null; }
     caidos(a, g, t);
     agarrando(a, f, g, t, pz);
+    piedras(f, g, t);
     barritas(f, g, t);
     if (t - k.flash < 380) { f.fillStyle = `rgba(255, 250, 255, ${(0.75 * (1 - (t - k.flash) / 380)).toFixed(3)})`; f.fillRect(0, 0, g.W, g.H); }
   }
@@ -628,7 +642,7 @@ window.KRAKEN = (function () {
     }
     if (t - k.sacude < 120) temb += 2;
     const h = g.cabH * esc;
-    return { x: g.hx + (Math.random() - 0.5) * 2 * temb, by, h, w: h * 0.52, sube, ojo, tipo, al, colgar, clip, y2: (Math.random() - 0.5) * temb };
+    return { x: g.hx + (Math.random() - 0.5) * 2 * temb, by, h, w: h * 0.52, sube, ojo, tipo, al, colgar, clip, y2: (Math.random() - 0.5) * temb, redondo: k.t5 ? suave((t - k.t5 - 800) / 4000) : 0 };
   }
   function espina(i, t, x, y, a, L, w0, amp = 1) {
     const F = FORMA[i], N = 22, seg = L / N, tt = t / 1000, pts = [{ x, y, w: w0 }];
@@ -669,19 +683,21 @@ window.KRAKEN = (function () {
     granos.set(c, pat);
     return pat;
   }
-  // Relleno + textura + un borde fino doble y tembloroso.
-  function pintar(c, poly, t, relleno) {
-    const sd = cuadro(t);
+  // Primero el borde y después el relleno encima: así, cuando varias partes se pintan juntas, el borde queda solo por fuera.
+  function contorno(c, poly, sd) {
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    trazo(c, poly, 0.9, sd + 7); c.lineWidth = 2.2; c.strokeStyle = BORDE; c.stroke();
+    trazo(c, poly, 1.5, sd + 13); c.lineWidth = 1.4; c.strokeStyle = BORDE2; c.stroke();
+  }
+  function rellenar(c, poly, sd, relleno) {
     trazo(c, poly, 0.5, sd);
     c.fillStyle = relleno || NEGRO; c.fill();
     c.fillStyle = grano(c); c.fill();
-    c.lineJoin = 'round'; c.lineCap = 'round';
-    trazo(c, poly, 0.9, sd + 7); c.lineWidth = 1.1; c.strokeStyle = BORDE; c.stroke();
-    trazo(c, poly, 1.5, sd + 13); c.lineWidth = 0.7; c.strokeStyle = BORDE2; c.stroke();
   }
-  // Una cinta que se afina: el cuerpo de un tentáculo (negro, borde apagado, puntitos amarillos o blancos).
-  function cinta(c, pts, cosmico, al = 1, t = Date.now(), punta = true) {
-    if (pts.length < 2) return;
+  // Un destello rojo sobre toda la parte que recibió el golpe.
+  function tenir(c, poly, sd, f) { trazo(c, poly, 0.5, sd); c.fillStyle = `rgba(232, 34, 48, ${(0.62 * f).toFixed(3)})`; c.fill(); }
+  // El contorno de una cinta que se afina (un tentáculo), con la punta redondeada.
+  function forma(pts, punta) {
     const L = [], R = [];
     for (let j = 0; j < pts.length; j++) {
       const p0 = pts[Math.max(0, j - 1)], p1 = pts[Math.min(pts.length - 1, j + 1)];
@@ -692,7 +708,7 @@ window.KRAKEN = (function () {
       L.push([q.x + nx * hw, q.y + ny * hw]); R.push([q.x - nx * hw, q.y - ny * hw]);
     }
     const poly = L.slice();
-    if (punta) { // la punta, redondeada
+    if (punta && pts.length > 1) {
       const q = pts[pts.length - 1], p = pts[pts.length - 2];
       let dx = q.x - p.x, dy = q.y - p.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -701,17 +717,49 @@ window.KRAKEN = (function () {
       for (let m = 1; m < 6; m++) { const f = (m / 6) * Math.PI; poly.push([q.x + (nx * Math.cos(f) + dx * Math.sin(f)) * hw, q.y + (ny * Math.cos(f) + dy * Math.sin(f)) * hw]); }
     }
     for (let j = R.length - 1; j >= 0; j--) poly.push(R[j]);
+    return { poly, L, R };
+  }
+  // La cara de abajo del tentáculo, como en la ref: una franja verde agua apagada con ventosas oscuras (violeta en la
+  // deidad), del lado de adentro de la curva. Del otro lado, un brillo apagado y, en la deidad, estrellitas.
+  function detalles(c, pts, L, R, cosmico, lado, t) {
+    const n = pts.length;
+    if (n < 5) return;
+    const S = lado > 0 ? L : R, O = lado > 0 ? R : L;
+    const en = (j, f) => [S[j][0] + (pts[j].x - S[j][0]) * f, S[j][1] + (pts[j].y - S[j][1]) * f];
+    c.beginPath();
+    for (let j = 1; j < n - 1; j++) { const [x, y] = en(j, 0.14); if (j === 1) c.moveTo(x, y); else c.lineTo(x, y); }
+    for (let j = n - 2; j >= 1; j--) { const [x, y] = en(j, 0.8); c.lineTo(x, y); }
+    c.closePath();
+    c.fillStyle = cosmico ? CARA_C : CARA; c.fill();
+    c.lineWidth = 0.6; c.strokeStyle = cosmico ? 'rgba(210, 196, 255, .26)' : 'rgba(150, 196, 188, .26)';
+    for (let j = 2; j < n - 2; j += 2) {
+      const q = pts[j], r = q.w * 0.13;
+      if (r < 0.7) break;
+      const [x, y] = en(j, 0.46), p0 = pts[j - 1], p1 = pts[j + 1];
+      c.beginPath(); c.ellipse(x, y, r * 1.25, r * 0.85, Math.atan2(p1.y - p0.y, p1.x - p0.x), 0, Math.PI * 2);
+      c.fillStyle = VENTOSA; c.fill(); c.stroke();
+    }
+    c.beginPath();
+    for (let j = 1; j < n - 2; j++) { const x = O[j][0] + (pts[j].x - O[j][0]) * 0.28, y = O[j][1] + (pts[j].y - O[j][1]) * 0.28; if (j === 1) c.moveTo(x, y); else c.lineTo(x, y); }
+    c.lineWidth = 1; c.strokeStyle = BRILLO; c.stroke();
+    if (cosmico) {
+      for (let j = 3; j < n - 2; j += 4) {
+        const x = O[j][0] + (pts[j].x - O[j][0]) * 0.5, y = O[j][1] + (pts[j].y - O[j][1]) * 0.5;
+        c.fillStyle = `rgba(255, 255, 255, ${(0.45 + 0.4 * Math.sin(t / 260 + j)).toFixed(3)})`;
+        c.beginPath(); c.arc(x, y, Math.max(0.7, pts[j].w * 0.06), 0, Math.PI * 2); c.fill();
+      }
+    }
+  }
+  // Un tentáculo suelto (cortado, o el que agarra a alguien): con su propio borde.
+  function cinta(c, pts, cosmico, al = 1, t = Date.now(), punta = true, rojo = 0, lado = -1) {
+    if (pts.length < 2) return;
+    const f = forma(pts, punta), sd = cuadro(t);
     c.save();
     c.globalAlpha = al;
-    pintar(c, poly, t);
-    c.beginPath();
-    for (let j = 1; j < L.length - 2; j++) { const x = L[j][0] + (pts[j].x - L[j][0]) * 0.3, y = L[j][1] + (pts[j].y - L[j][1]) * 0.3; if (j === 1) c.moveTo(x, y); else c.lineTo(x, y); }
-    c.lineWidth = 1; c.strokeStyle = BRILLO; c.stroke();
-    c.fillStyle = cosmico ? PUNTO_C : PUNTO;
-    for (let j = 2; j < pts.length - 2; j += 3) {
-      const q = pts[j], r = Math.max(0.9, q.w * 0.09);
-      c.beginPath(); c.arc(q.x + (L[j][0] - q.x) * 0.42, q.y + (L[j][1] - q.y) * 0.42, r, 0, Math.PI * 2); c.fill();
-    }
+    contorno(c, f.poly, sd);
+    rellenar(c, f.poly, sd);
+    detalles(c, pts, f.L, f.R, cosmico, lado, t);
+    if (rojo > 0) tenir(c, f.poly, sd, rojo);
     c.restore();
   }
   function curva(p0, p1, p2, p3, n, out) {
@@ -720,21 +768,54 @@ window.KRAKEN = (function () {
       out.push([v * v * v * p0[0] + 3 * v * v * u * p1[0] + 3 * v * u * u * p2[0] + u * u * u * p3[0], v * v * v * p0[1] + 3 * v * v * u * p1[1] + 3 * v * u * u * p2[1] + u * u * u * p3[1]]);
     }
   }
-  const brazoDe = (px, pz) => clamp(Math.round(3.5 + ((px - pz.x) / (pz.w * 0.42)) * 3.5), 0, 7);
-  function tentaculos(c, g, t, pz) {
-    const e = t - k.pi, fuera = k.fin && !k.gano ? 1 - suave((t - k.fin - 900) / 3200) : 1; // al perder, se hunden
-    if (fuera <= 0.01) return;
-    if (k.t5) {
-      // la deidad: los tentáculos le vuelven al cuerpo y cuelgan
-      if (pz.colgar <= 0.01) return;
-      TENT.forEach((i) => {
-        if (k.brazos.has(i)) return;
-        const bx = pz.x + ((i - 3.5) / 3.5) * pz.w * 0.42, by = pz.by + pz.h * 0.04;
-        cinta(c, espina(i, t, bx, by, Math.PI + ((i - 3.5) / 3.5) * 0.75, g.tentL * 0.95 * FORMA[i].largo * pz.colgar * fuera, g.tentW * 0.9), true, pz.al, t);
-      });
-      return;
+  // El destello rojo de cada parte golpeada: los golpes propios siempre y fuerte; los de los demás, más suave y como
+  // mucho cada 700 ms (si no, con ocho pegando, queda roja todo el tiempo).
+  const rojoDe = (c, t) => { const r = c && k.rojo[c]; if (!r) return 0; const d = t - r.t; return d < 220 ? r.f * (1 - d / 220) : 0; };
+  function marcarRojo(c, t, fuerte) {
+    const r = k.rojo[c];
+    if (!fuerte && r && t - r.t < 700) return;
+    k.rojo[c] = { t, f: fuerte ? 1 : 0.4 };
+  }
+  // La deidad es redonda: dónde está su centro y qué radio tiene.
+  const centroDios = (pz) => ({ x: pz.x, cy: pz.by + pz.y2 - pz.h * 0.42, r: pz.w * 0.58 });
+  // Todo el cuerpo (tentáculos, minitentáculos y cabeza) se pinta en dos pasadas: primero el borde de todas las partes y
+  // después el relleno de todas. Así el borde queda solo por fuera y los tentáculos se funden con el cuerpo.
+  function cuerpo(c, g, t, pz) {
+    const partes = tentaculos(g, t, pz).concat(cabezaPartes(g, t, pz)), sd = cuadro(t);
+    const recorte = (p) => { if (p.clip) { c.beginPath(); c.rect(0, 0, g.W, p.clip); c.clip(); } };
+    const cab = partes[partes.length - 1] || {};
+    if (pz.tipo === 'blanco' && k.ojoPos) { // un halo detrás, como una luna que no es luna
+      const o = k.ojoPos, r = pz.h * 0.75, hg = c.createRadialGradient(o.x, o.y, 0, o.x, o.y, r);
+      hg.addColorStop(0, `rgba(255, 255, 255, ${0.3 + 0.08 * Math.sin(t / 500)})`); hg.addColorStop(0.5, 'rgba(190, 160, 255, .14)'); hg.addColorStop(1, 'rgba(120, 80, 200, 0)');
+      c.save(); c.globalAlpha = pz.al; recorte(cab); c.fillStyle = hg; c.fillRect(o.x - r, o.y - r, r * 2, r * 2); c.restore();
     }
-    if (k.t4) return;
+    partes.forEach((p) => { if (!p.borde) return; c.save(); c.globalAlpha = p.al; recorte(p); contorno(c, p.poly, sd); c.restore(); });
+    partes.forEach((p) => {
+      c.save(); c.globalAlpha = p.al; recorte(p);
+      rellenar(c, p.poly, sd, p.relleno);
+      if (p.pts) detalles(c, p.pts, p.L, p.R, p.cosmico, p.lado, t);
+      const r = rojoDe(p.clave, t);
+      if (r > 0) tenir(c, p.poly, sd, r); // el ojo queda por encima del destello
+      if (p.extra) p.extra(c);
+      c.restore();
+    });
+  }
+  function tentaculos(g, t, pz) {
+    const e = t - k.pi, fuera = k.fin && !k.gano ? 1 - suave((t - k.fin - 900) / 3200) : 1, out = []; // al perder, se hunden
+    if (fuera <= 0.01) return out;
+    const parte = (i, pts, cosmico, al, clave) => { const f = forma(pts, true); return { poly: f.poly, pts, L: f.L, R: f.R, al, borde: true, relleno: NEGRO, cosmico, lado: FORMA[i].curl, clave }; };
+    if (k.t5) {
+      // la deidad: los ocho le salen de todo el cuerpo, como un sol de tentáculos
+      if (pz.colgar <= 0.01) return out;
+      const { x, cy, r } = centroDios(pz);
+      TENT.forEach((i) => {
+        const fi = -Math.PI / 2 + ((i + 0.5) / 8) * Math.PI * 2 + t / 14000;
+        const pts = espina(i, t, x + Math.cos(fi) * r * 0.78, cy + Math.sin(fi) * r * 0.78, fi + Math.PI / 2, g.tentL * 0.58 * FORMA[i].largo * pz.colgar * fuera, g.tentW * 0.95, 0.8);
+        out.push(parte(i, pts, true, pz.al, 'dios'));
+      });
+      return out;
+    }
+    if (k.t4) return out;
     const ocupados = new Set([...k.agarres.values()].map((a) => a.tent));
     TENT.forEach((i) => {
       if (k.muertos[i] || ocupados.has(i)) return;
@@ -742,51 +823,52 @@ window.KRAKEN = (function () {
       if (sale <= 0) return;
       const pts = espina(i, t, g.hx + baseFrac(i) * g.hrx, g.hy + 2, ((i - 3.5) / 3.5) * 0.5, g.tentL * FORMA[i].largo * sale * fuera, g.tentW);
       k.espinas[i] = pts;
-      cinta(c, pts, false, 1, t);
+      out.push(parte(i, pts, false, 1, 't' + i));
     });
+    return out;
   }
-  function cabeza(c, g, t, pz) {
-    const { x, h, w } = pz, by = pz.by + pz.y2 + (1 - pz.sube) * (h + 12), top = by - h;
-    if (pz.sube <= 0) { k.cabeza = null; return; }
-    c.save();
-    c.globalAlpha = pz.al;
-    if (pz.clip) { c.beginPath(); c.rect(0, 0, g.W, g.hy + 3); c.clip(); }
-    const cosmico = pz.tipo === 'blanco';
-    if (cosmico) { // un halo detrás, como una luna que no es luna
-      const r = h * 0.75, hg = c.createRadialGradient(x, by - h * 0.33, 0, x, by - h * 0.33, r);
-      hg.addColorStop(0, `rgba(255, 255, 255, ${0.3 + 0.08 * Math.sin(t / 500)})`); hg.addColorStop(0.5, 'rgba(190, 160, 255, .14)'); hg.addColorStop(1, 'rgba(120, 80, 200, 0)');
-      c.fillStyle = hg; c.fillRect(x - r, by - h * 0.33 - r, r * 2, r * 2);
-    }
-    // seis minitentáculos a los costados, donde antes estaban las aletas
-    [-1, 1].forEach((sd) => [[0.4, 0.3, 1.3], [0.53, 0.26, 1.0], [0.66, 0.2, 0.72]].forEach(([v, l, a], j) => {
-      const i = sd < 0 ? j : 7 - j;
-      cinta(c, espina(i, t * 1.35, x + sd * w * 0.4, by - h * v, sd * a, h * l, w * 0.13, 1.3), cosmico, pz.al, t);
+  // La cabeza: una bala de punta redonda con seis minitentáculos a los costados (color cuerpo, sin borde). La deidad se
+  // vuelve redonda (levita) y los minitentáculos se le esconden.
+  function cabezaPartes(g, t, pz) {
+    const { x, h, w } = pz, by = pz.by + pz.y2 + (1 - pz.sube) * (h + 12), top = by - h, out = [];
+    if (pz.sube <= 0) { k.cabeza = null; k.ojoPos = null; return out; }
+    const cosmico = pz.tipo === 'blanco', redo = pz.redondo, clip = pz.clip ? g.hy + 3 : 0;
+    if (redo < 0.98) [-1, 1].forEach((sd) => [[0.4, 0.3, 1.3], [0.53, 0.26, 1.0], [0.66, 0.2, 0.72]].forEach(([v, l, a], j) => {
+      const i = sd < 0 ? j : 7 - j, pts = espina(i, t * 1.35, x + sd * w * 0.4, by - h * v, sd * a, h * l * (1 - redo), w * 0.13, 1.3);
+      out.push({ poly: forma(pts, true).poly, al: pz.al, relleno: CUERPO, clip });
     }));
-    // el cuerpo: una bala de punta redonda
-    const poly = [[x - w / 2, by]];
-    curva([x - w / 2, by], [x - w * 0.6, by - h * 0.56], [x - w * 0.34, top], [x, top], 14, poly);
-    curva([x, top], [x + w * 0.34, top], [x + w * 0.6, by - h * 0.56], [x + w / 2, by], 14, poly);
-    curva([x + w / 2, by], [x + w * 0.2, by + h * 0.1], [x - w * 0.2, by + h * 0.1], [x - w / 2, by], 8, poly);
-    poly.pop();
-    const cg = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+    const bala = [[x - w / 2, by]];
+    curva([x - w / 2, by], [x - w * 0.6, by - h * 0.56], [x - w * 0.34, top], [x, top], 14, bala);
+    curva([x, top], [x + w * 0.34, top], [x + w * 0.6, by - h * 0.56], [x + w / 2, by], 14, bala);
+    curva([x + w / 2, by], [x + w * 0.2, by + h * 0.1], [x - w * 0.2, by + h * 0.1], [x - w / 2, by], 8, bala);
+    bala.pop();
+    // cada punto de la bala tiene su lugar en el círculo de la deidad (abajo a la izquierda, arriba, abajo a la derecha)
+    const { cy, r } = centroDios(pz);
+    const ang = (m) => (m <= 14 ? 0.75 + (m / 14) * 0.75 : m <= 28 ? 1.5 + ((m - 14) / 14) * 0.75 : 2.25 + ((m - 28) / 8) * 0.5) * Math.PI;
+    const poly = redo > 0 ? bala.map(([px, py], m) => [px + (x + Math.cos(ang(m)) * r - px) * redo, py + (cy + Math.sin(ang(m)) * r - py) * redo]) : bala;
+    const ww = w / 2 + (r - w / 2) * redo, cg = c0().createLinearGradient(x - ww, 0, x + ww, 0);
     cg.addColorStop(0, '#1c1526'); cg.addColorStop(0.3, '#09070d'); cg.addColorStop(0.7, '#09070d'); cg.addColorStop(1, '#1c1526');
-    c.globalAlpha = pz.al;
-    pintar(c, poly, t, cg);
-    c.save();
-    trazo(c, poly, 0.5, cuadro(t));
-    c.clip();
-    c.fillStyle = cosmico ? 'rgba(255, 255, 255, .85)' : 'rgba(196, 168, 74, .5)';
-    const ks = w / 120;
-    MANCHAS.forEach(([u, v, r], j) => {
-      const tw = cosmico ? 0.6 + 0.4 * Math.sin(t / 300 + j) : 1;
-      c.globalAlpha = pz.al * tw;
-      c.beginPath(); c.arc(x + (u - 0.5) * w, by - v * h, r * ks, 0, Math.PI * 2); c.fill();
-    });
-    c.restore();
-    ojo(c, x, by - h * 0.33, w * 0.27, pz.ojo, pz.tipo, t);
-    c.restore();
-    k.cabeza = { x0: x - w * 0.55, x1: x + w * 0.55, y0: top, y1: pz.clip ? Math.min(by, g.hy) : by };
+    const ey = by - h * 0.33 + (cy - (by - h * 0.33)) * redo, er = w * 0.27 * (1 + 0.12 * redo);
+    const extra = (c) => {
+      c.save();
+      trazo(c, poly, 0.5, cuadro(t)); c.clip();
+      c.fillStyle = cosmico ? 'rgba(255, 255, 255, .85)' : 'rgba(196, 168, 74, .5)';
+      const ks = w / 120;
+      MANCHAS.forEach(([u, v, rr], j) => {
+        c.globalAlpha = pz.al * (cosmico ? 0.6 + 0.4 * Math.sin(t / 300 + j) : 1);
+        c.beginPath(); c.arc(x + (u - 0.5) * w, by - v * h, rr * ks, 0, Math.PI * 2); c.fill();
+      });
+      c.restore();
+      ojo(c, x, ey, er, pz.ojo, pz.tipo, t);
+    };
+    out.push({ poly, al: pz.al, borde: true, relleno: cg, clip, clave: k.t5 ? 'dios' : k.t4 ? 'ojo' : '', extra });
+    k.ojoPos = { x, y: ey, r: er };
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    poly.forEach(([px, py]) => { x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); });
+    if (redo > 0.5) { const m = r * 0.3 * redo; x0 -= m; x1 += m; y0 -= m; y1 += m; } // a la deidad también se le pega en los tentáculos de cerca
+    k.cabeza = { x0, x1, y0, y1: clip ? Math.min(y1, clip) : y1 };
     if (k.cabeza.y1 - k.cabeza.y0 < 20) k.cabeza = null;
+    return out;
   }
   // Un solo ojo: amarillo con la pupila de gato; inyectado de rojo cuando se enfurece; blanco y con destello de deidad.
   function ojo(c, ex, ey, er, ab, tipo, t) {
@@ -849,43 +931,53 @@ window.KRAKEN = (function () {
       cinta(c, espina(i, t * (k.t4 ? 2.2 : 1), x, y, a, g.tentL * FORMA[i].largo * (1 - 0.55 * cae), g.tentW * (1 - 0.15 * cae), 1 - 0.65 * cae), false, al, t);
     });
   }
-  // Cómo agarra: el tentáculo se clava en la arena al lado de la persona (o viene por abajo de la arena desde el
-  // costado) y sale debajo de sus pies, enroscándose. Lo que queda atrás de la persona va en el lienzo de atrás.
+  // Cómo agarra: el tentáculo se clava en la arena al lado del agujero, avanza por abajo de la arena (se ve el bulto que
+  // va dejando) y sale debajo de los pies de la persona, enroscándose. Enfurecido viene por abajo desde el agujero. La
+  // deidad no agarra: tira un destello dorado desde el ojo y la deja aturdida.
   function agarrando(atras, frente, g, t, pz) {
     k.agarres.forEach((a, pid) => {
       const p = A.escena.get(pid);
       if (!p || !p.el.isConnected) return;
       const r = p.el.getBoundingClientRect(), s = A.hash(pid);
-      const px = r.left + r.width / 2 - g.sx, pie = r.bottom - g.sy - 1, dt = t - a.desde, llega = a.tipo === 'x' ? 650 : 520, w0 = g.tentW;
-      if (a.tipo === 'x') {
-        const x0 = a.lado < 0 ? -10 : g.W + 10, u = suave(dt / llega);
-        atras.save();
-        atras.globalAlpha = 1 - 0.85 * suave((dt - llega) / 1600); // el rastro bajo la arena se va borrando
-        atras.fillStyle = 'rgba(26, 19, 30, .45)';
-        for (let m = 0; m <= 16; m++) { const f = (m / 16) * u, x = x0 + (px - x0) * f, y = pie + 4 + Math.sin(f * 9 + s) * 2; atras.beginPath(); atras.ellipse(x, y, 5.5, 1.8, 0, 0, Math.PI * 2); atras.fill(); }
-        atras.restore();
-      } else {
-        let x0, y0;
-        if (a.tipo === 'b') { x0 = g.hx + baseFrac(a.tent || 0) * g.hrx; y0 = g.hy + 2; }
-        else { const i = pz ? brazoDe(px, pz) : 3; x0 = pz ? pz.x + ((i - 3.5) / 3.5) * pz.w * 0.42 : g.hx; y0 = pz ? pz.by + pz.h * 0.04 : g.H * 0.45; }
-        const lado = x0 < px ? -1 : 1, ex = px + lado * Math.max(15, r.width * 1.5), ey = pie - 7;
-        const c1x = x0 + (ex - x0) * 0.25, c1y = Math.min(y0, ey) - g.H * (a.tipo === 'b' ? 0.07 : 0.03), c2x = ex + (x0 - ex) * 0.1, c2y = ey - g.H * 0.12;
-        const va = suave(dt / llega), wob = Math.sin(t / 320 + s) * 6, pts = [], N = 26;
+      const px = r.left + r.width / 2 - g.sx, pie = r.bottom - g.sy - 1, dt = t - a.desde;
+      if (a.tipo === 'd') {
+        rayo(frente, t, px, r.top - g.sy + r.height * 0.45, dt);
+        if (dt > 140) aturdido(atras, frente, px, pie, r.width, r.top - g.sy, t, s);
+        return;
+      }
+      const rojo = a.tent != null ? rojoDe('t' + a.tent, t) : 0;
+      let sx, sy, sale = 0;
+      if (a.tipo === 'b') {
+        const i = a.tent || 0, x0 = g.hx + baseFrac(i) * g.hrx, y0 = g.hy + 2;
+        // sale del agujero en un arco bajo y se zambulle en la arena un poco más allá, hacia el lado de la persona
+        const dir = px < x0 ? -1 : 1, ex = x0 + dir * clamp(Math.abs(px - x0) * 0.5, 44, g.W * 0.2);
+        const ey = g.hy + g.hry + 9, va = suave(dt / 380), wob = Math.sin(t / 320 + s) * 3, pts = [], N = 22;
+        const c1x = x0 + (ex - x0) * 0.35 + wob, c1y = y0 - g.H * 0.075, c2x = ex - dir * 6, c2y = ey - g.H * 0.06;
         for (let j = 0; j <= N; j++) {
           const u = (j / N) * va, v = 1 - u;
-          pts.push({ x: v * v * v * x0 + 3 * v * v * u * (c1x + wob) + 3 * v * u * u * (c2x - wob * 0.5) + u * u * u * ex,
-            y: v * v * v * y0 + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * ey, w: w0 * (a.tipo === 'd' ? 0.9 : 1) * (1 - 0.42 * (j / N)) });
+          pts.push({ x: v * v * v * x0 + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u * u * u * ex, y: v * v * v * y0 + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * ey, w: g.tentW * (1 - 0.3 * (j / N)) });
         }
-        if (a.tipo === 'b') k.espinas[a.tent] = pts;
-        cinta(atras, pts, a.tipo === 'd', 1, t, va < 0.97);
-        if (va >= 0.97) { atras.fillStyle = 'rgba(28, 20, 32, .8)'; atras.beginPath(); atras.ellipse(ex, ey + 1, w0 * 0.55, 2.8, 0, 0, Math.PI * 2); atras.fill(); }
-      }
-      const sube = suave((dt - llega) / 420);
-      if (sube > 0) enroscar(atras, frente, px, pie, r.width, r.height, sube, t, s, a.tipo === 'd');
+        k.espinas[i] = pts;
+        cinta(atras, pts, false, 1, t, va < 0.97, rojo, FORMA[i].curl);
+        if (va >= 0.97) { atras.fillStyle = 'rgba(28, 20, 32, .8)'; atras.beginPath(); atras.ellipse(ex, ey + 1, g.tentW * 0.55, 2.8, 0, 0, Math.PI * 2); atras.fill(); }
+        sx = ex; sy = ey + 2; sale = 380;
+      } else { sx = g.hx + clamp(px - g.hx, -g.hrx * 0.8, g.hrx * 0.8); sy = g.hy + g.hry * 0.7; }
+      const viaje = 560, u = suave((dt - sale) / viaje);
+      if (u > 0) rastro(atras, sx, sy, px, pie + 3, u, 1 - 0.8 * suave((dt - sale - viaje) / 1500), s);
+      const sube = suave((dt - sale - viaje) / 420);
+      if (sube > 0) enroscar(atras, frente, px, pie, r.width, r.height, sube, t, s, false, rojo);
     });
   }
+  // El bulto que va dejando por abajo de la arena (se borra de a poco).
+  function rastro(c, x0, y0, x1, y1, u, al, s) {
+    const n = Math.max(4, Math.round(Math.hypot(x1 - x0, y1 - y0) / 9));
+    c.save();
+    c.globalAlpha = al; c.fillStyle = 'rgba(26, 19, 30, .45)';
+    for (let m = 0; m <= n; m++) { const f = (m / n) * u, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f + Math.sin(f * 9 + s) * 2; c.beginPath(); c.ellipse(x, y, 5.5, 1.8, 0, 0, Math.PI * 2); c.fill(); }
+    c.restore();
+  }
   // Sale de la arena debajo de los pies y sube enroscándose: las vueltas de adelante tapan a la persona, las de atrás no.
-  function enroscar(atras, frente, px, pie, rw, rh, sube, t, s, cosmico) {
+  function enroscar(atras, frente, px, pie, rw, rh, sube, t, s, cosmico, rojo) {
     const N = 34, alto = rh * 0.8 * sube, anch = Math.max(6, rw * 0.78), w0 = Math.max(3.6, rw * 0.42), pts = [];
     for (let j = 0; j <= N; j++) {
       const u = j / N, ang = u * Math.PI * 3 + (s % 7) + t / 700;
@@ -894,7 +986,7 @@ window.KRAKEN = (function () {
     frente.fillStyle = 'rgba(34, 25, 37, .7)';
     frente.beginPath(); frente.ellipse(px, pie + 2, anch * 1.25, 2.8, 0, 0, Math.PI * 2); frente.fill();
     let tramo = [pts[0]], adelante = pts[0].z >= 0;
-    const trazar = (fin) => { if (tramo.length > 1) cinta(adelante ? frente : atras, tramo, cosmico, 1, t, fin); };
+    const trazar = (fin) => { if (tramo.length > 1) cinta(adelante ? frente : atras, tramo, cosmico, 1, t, fin, rojo); };
     for (let j = 1; j < pts.length; j++) {
       const f = pts[j].z >= 0;
       tramo.push(pts[j]);
@@ -902,7 +994,95 @@ window.KRAKEN = (function () {
     }
     trazar(true);
   }
-  // La vida de cada tentáculo y lo que falta para soltar a cada uno.
+  // El destello de la deidad: dorado con borde rojo, del ojo a la persona, temblando como un rayo.
+  function rayo(c, t, x1, y1, dt) {
+    const o = k.ojoPos;
+    if (!o || dt > 900) return;
+    const u = suave(dt / 150), al = 1 - suave((dt - 450) / 450), xe = o.x + (x1 - o.x) * u, ye = o.y + (y1 - o.y) * u;
+    const dx = xe - o.x, dy = ye - o.y, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d, sd = Math.floor(t / 50), pts = [];
+    for (let j = 0; j <= 9; j++) { const f = j / 9, sw = j === 0 || j === 9 ? 0 : ruido(j, sd) * 7; pts.push([o.x + dx * f + nx * sw, o.y + dy * f + ny * sw]); }
+    c.save();
+    c.globalAlpha = al; c.lineJoin = 'round'; c.lineCap = 'round';
+    const linea = (w, col) => { c.beginPath(); pts.forEach(([x, y], j) => (j ? c.lineTo(x, y) : c.moveTo(x, y))); c.lineWidth = w; c.strokeStyle = col; c.stroke(); };
+    linea(9, 'rgba(196, 22, 40, .9)'); linea(5, '#ffc93a'); linea(1.8, '#fff7d6');
+    if (u >= 1) {
+      const b = 1 - suave((dt - 150) / 500), rg = c.createRadialGradient(x1, y1, 0, x1, y1, 26);
+      rg.addColorStop(0, `rgba(255, 236, 160, ${b.toFixed(3)})`); rg.addColorStop(0.5, `rgba(255, 190, 40, ${(0.6 * b).toFixed(3)})`); rg.addColorStop(1, 'rgba(200, 30, 40, 0)');
+      c.fillStyle = rg; c.beginPath(); c.arc(x1, y1, 26, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  }
+  // Aturdida: un aro dorado con borde rojo en los pies y estrellitas dándole vueltas a la cabeza.
+  function aturdido(atras, frente, px, pie, ancho, top, t, s) {
+    const rw = Math.max(8, ancho * 1.1);
+    [[atras, Math.PI, Math.PI * 2], [frente, 0, Math.PI]].forEach(([c, a0, a1]) => {
+      c.save();
+      c.lineCap = 'round';
+      c.beginPath(); c.ellipse(px, pie, rw, 3.6, 0, a0, a1);
+      c.lineWidth = 3.6; c.strokeStyle = 'rgba(196, 22, 40, .7)'; c.stroke();
+      c.lineWidth = 1.6; c.strokeStyle = 'rgba(255, 206, 70, .95)'; c.stroke();
+      c.restore();
+    });
+    for (let m = 0; m < 3; m++) {
+      const a = t / 380 + (m * Math.PI * 2) / 3 + s;
+      estrella(Math.sin(a) > 0 ? frente : atras, px + Math.cos(a) * rw * 0.75, top - 3 + Math.sin(a) * 2.4, 3.2);
+    }
+  }
+  function estrella(c, x, y, r) {
+    c.beginPath();
+    for (let j = 0; j < 8; j++) { const a = (j / 8) * Math.PI * 2 - Math.PI / 2, rr = j % 2 ? r * 0.42 : r; if (j) c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    c.closePath();
+    c.lineWidth = 1.2; c.strokeStyle = 'rgba(196, 22, 40, .85)'; c.stroke();
+    c.fillStyle = '#ffc93a'; c.fill();
+  }
+  // Las piedritas: cada golpe sale de la personita de quien pegó y vuela en arco hasta donde pegó.
+  function tirar(pid, x1, y1, clave, t, cada, mio) {
+    const p = A.escena.get(pid), g = k.geo;
+    if (!p || !g || !p.el.isConnected || k.agarres.has(pid) || t - (p.tiroK || 0) < cada) return;
+    p.tiroK = t;
+    const r = p.el.getBoundingClientRect(), x0 = r.left + r.width / 2 - g.sx, y0 = r.top + r.height * 0.28 - g.sy, d = Math.hypot(x1 - x0, y1 - y0);
+    if (k.piedras.length > 70) k.piedras.shift();
+    k.piedras.push({ x0, y0, x1, y1, t0: t, dur: clamp(d * (mio ? 0.75 : 1.1), 180, 620), alto: Math.min(80, d * 0.3), clave, mio, s: Math.random(), r: 1.8 + Math.random() * 0.8 });
+    p.el.classList.remove('k-tira'); void p.el.offsetWidth; p.el.classList.add('k-tira'); // el bracito
+  }
+  // Adónde va la piedrita de alguien que le pegó a una parte: a un tentáculo o al ojo, con un poco de puntería floja.
+  function blanco(c) {
+    const z = () => Math.random() - 0.5;
+    if (c && c[0] === 't') {
+      const pts = k.espinas[+c.slice(1)];
+      if (!pts || pts.length < 9) return null;
+      const q = pts[6 + Math.floor(Math.random() * Math.min(10, pts.length - 7))];
+      return [q.x + z() * 6, q.y + z() * 6];
+    }
+    const o = k.ojoPos;
+    return o ? [o.x + z() * o.r * 1.4, o.y + z() * o.r * 1.4] : null;
+  }
+  function piedras(c, g, t) {
+    k.piedras = k.piedras.filter((p) => t - p.t0 < p.dur + 180);
+    k.piedras.forEach((p) => {
+      const u = (t - p.t0) / p.dur;
+      if (u >= 1) {
+        if (!p.llego) { p.llego = true; if (p.clave && !p.mio) marcarRojo(p.clave, t, false); }
+        const b = (t - p.t0 - p.dur) / 180; // un polvito al pegar
+        c.fillStyle = `rgba(255, 236, 214, ${(0.7 * (1 - b)).toFixed(3)})`;
+        for (let m = 0; m < 4; m++) { const a = m * 1.57 + p.s * 6; c.beginPath(); c.arc(p.x1 + Math.cos(a) * (3 + 6 * b), p.y1 + Math.sin(a) * (3 + 6 * b), 1.1, 0, Math.PI * 2); c.fill(); }
+        return;
+      }
+      const en = (v) => [p.x0 + (p.x1 - p.x0) * v, p.y0 + (p.y1 - p.y0) * v - p.alto * 4 * v * (1 - v)];
+      [[0.12, 0.18, 0.6], [0.06, 0.35, 0.8]].forEach(([d, al, e]) => {
+        if (u - d <= 0) return;
+        const [x, y] = en(u - d);
+        c.fillStyle = `rgba(20, 15, 18, ${al})`; c.beginPath(); c.arc(x, y, p.r * e, 0, Math.PI * 2); c.fill();
+      });
+      const [x, y] = en(u);
+      c.save();
+      c.translate(x, y); c.rotate(u * 9 + p.s * 6);
+      c.beginPath(); c.ellipse(0, 0, p.r * 1.2, p.r * 0.9, 0, 0, Math.PI * 2);
+      c.fillStyle = '#1d171b'; c.fill(); c.lineWidth = 0.7; c.strokeStyle = 'rgba(255, 238, 220, .8)'; c.stroke();
+      c.restore();
+    });
+  }
+  // La vida de cada tentáculo y lo que falta para soltar a cada uno (esa se vacía a medida que la tocan).
   function barritas(c, g, t) {
     const barra = (x, y, v, color) => {
       c.fillStyle = 'rgba(29, 26, 43, .88)'; redondo(c, x - 18, y - 3.5, 36, 7, 3.5); c.fill();
@@ -926,7 +1106,7 @@ window.KRAKEN = (function () {
         const p = A.escena.get(pid);
         if (!p) return;
         const r = p.el.getBoundingClientRect(), n = Math.max(a.n || 0, liberado(pid, a) + (a.falso ? a.ayuda : 0));
-        barra(r.left + r.width / 2 - g.sx, r.top - 30 - g.sy, Math.min(1, n / LIBERAR), '#ffc857');
+        barra(r.left + r.width / 2 - g.sx, r.top - 30 - g.sy, Math.max(0, 1 - n / LIBERAR), '#ffc857');
       });
     }
   }
@@ -938,6 +1118,7 @@ window.KRAKEN = (function () {
   return {
     iniciar, toca, revisar, tocar, recibir, hola, salir,
     activo: () => !!k && !!k.pi && !k.fin, // ya llegaron los 8 (para que nada más aparezca en el mar)
+    agarrada: (pid) => !!k && k.agarres.has(pid),
     _prueba: { estado: () => k, pegar: (c, n) => { if (k) k.mios[c] += n; } },
   };
 })();
