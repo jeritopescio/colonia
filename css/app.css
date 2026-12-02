@@ -1171,7 +1171,7 @@ body.k-brava #sky .ola-b { animation-duration: 3.2s; }
 #sky .personita.k-oculta { opacity: 0 !important; }
 #sky .personita.k-agarrada svg { animation: k-agarrada .3s ease-in-out infinite alternate; transform-origin: 50% 55%; }
 #sky .personita.k-forceja svg { animation: k-forceja .18s ease-out; }
-@keyframes k-agarrada { from { transform: translateY(-4px) rotate(-7deg); } to { transform: translateY(-10px) rotate(7deg); } }
+@keyframes k-agarrada { from { transform: translateY(-2px) rotate(-5deg); } to { transform: translateY(-5px) rotate(5deg); } }
 @keyframes k-forceja { 50% { transform: translateY(-12px) scale(1.08); } }
 #sky .personita .k-excl { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); font: 700 1.8rem/1 var(--display); color: #ff5c7a; text-shadow: 0 0 4px #1d1a2b, 0 2px 0 #1d1a2b; pointer-events: none; animation: k-excl .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes k-excl { from { opacity: 0; transform: translate(-50%, 8px) scale(.3); } }
