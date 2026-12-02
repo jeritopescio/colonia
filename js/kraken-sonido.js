@@ -212,6 +212,15 @@ window.KSON = (function () {
     const l = ctx.createOscillator(); l.frequency.value = 9; const lg = gan(0.4); l.connect(lg); lg.connect(trem.gain); l.start(t); l.stop(t + 3.4);
     env(g.gain, t, 0.3, 1.6, 1.3, 0.8); bombo(t, b, 55, 28, 1.5, 0.8);
   });
+  // Un gruñido corto (cuando le cortan un tentáculo): como el rugido pero más grave, más trabado y de 2 s.
+  S.grunido = run((t) => {
+    const b = bus(0.42), g = gan(0), sh = dist(12), bp = filt('bandpass', 320, 3), trem = gan(0.6); cadena(sh, bp, trem, g, b);
+    [24, 25, 31].forEach((m) => osc('sawtooth', mtof(m), t, 1.9, sh, azar(-15, 15)));
+    const n = gan(0.4); n.connect(sh); ruidoEn(t, 1.9, n);
+    bp.frequency.setValueAtTime(300, t); bp.frequency.exponentialRampToValueAtTime(820, t + 0.45); bp.frequency.exponentialRampToValueAtTime(260, t + 1.8);
+    const l = ctx.createOscillator(); l.frequency.value = 13; const lg = gan(0.45); l.connect(lg); lg.connect(trem.gain); l.start(t); l.stop(t + 2);
+    env(g.gain, t, 0.12, 0.9, 0.8, 0.75); bombo(t, b, 50, 30, 0.8, 0.6);
+  });
   S.deidad = run((t) => {
     const b = bus(0.7);
     for (let i = 0; i < 6; i++) { const f = 55 * Math.pow(2, i), g = gan(0); g.connect(b); env(g.gain, t, 2.5, 1, 2.5, 0.12 * Math.sin(Math.PI * (0.15 + (i / 5) * 0.7))); const o = osc('sine', f, t, 6, g); o.frequency.exponentialRampToValueAtTime(f * 2, t + 6); }

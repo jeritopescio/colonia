@@ -21,10 +21,13 @@ window.KRAKEN = (function () {
     'Son ocho. Ya no hay vuelta atrás.',
   ];
   const VOCES = [[22500, 'Mi laburante volvió con las manos vacías.', false], [26500, 'Ya tengo sus mascotas.', false], [29500, 'DENME SUS VACACIONES.', true]];
+  const MAREADO = ['😵', '💫', '¡Ayuda!', '¡Levántenme!'];
+  // lo que gritan los demás cuando agarran o aturden a alguien
+  const FRASES = [(n) => `¡Cuidado, ${n.toUpperCase()}!`, (n) => `¡${n.toUpperCase()} NOOO!`, (n) => `¡Ayudemos a ${n}!`, (n) => `¡Vamos por ${n}!`, (n) => `¡${n.toUpperCase()}!`];
   const SUSTOS = ['😱', '😨', '😰', '🫣', '😳', '‼️'], GRITOS = ['¡Ayuda!', '¡Suéltenme!', '😵', '¡Auxilio!'];
   const VIOLETA = ['#b48ae0', '#7a3fb0', '#e9d8ff', '#ffe39a'], AMARILLO = ['#fff2c8', '#ffe39a', '#ffc857', '#ffffff'], GRIS = ['#8a8494', '#5d5866', '#c9c4d1'];
-  const BORDE = '#2a2133', BORDE2 = 'rgba(72, 60, 88, .55)', BRILLO = 'rgba(92, 78, 112, .45)', NEGRO = '#0b090f';
-  const CUERPO = '#191322', CARA = 'rgba(52, 104, 100, .5)', CARA_C = 'rgba(96, 76, 150, .45)', VENTOSA = '#0c1514';
+  const BORDE = '#2a2133', BORDE2 = 'rgba(72, 60, 88, .55)', NEGRO = '#0f0c14'; // tentáculos y cuerpo: el mismo material
+  const CUERPO = '#14101a'; // los minitentáculos, color cuerpo
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const suave = (v) => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); };
   const mezcla = (x) => { x ^= x >>> 16; x = Math.imul(x, 0x7feb352d); x ^= x >>> 15; x = Math.imul(x, 0x846ca68b); x ^= x >>> 16; return x >>> 0; };
@@ -41,6 +44,7 @@ window.KRAKEN = (function () {
   const gente = () => [...A.escena.keys()];
   const capa = () => document.querySelector('.mirar-capa');
   const c0 = () => k.atras.getContext('2d');
+  const avivar = (id) => { const p = A.escena.get(id); if (p && A.avivar) A.avivar(p); }; // que se mueva ya, sin esperar su turno
   const cielo = () => document.getElementById('sky');
   const enviar = (m) => { try { A.S.enviarMar(Object.assign({ pi: k && k.pi }, m)); } catch (e) { /* sin red */ } };
   const son = (fn, ...a) => { try { return window.KSON && KSON[fn] ? KSON[fn](...a) : null; } catch (e) { return null; } };
@@ -67,7 +71,7 @@ window.KRAKEN = (function () {
   function armar() {
     k = { fase: 'espera', contados: [], ultCuenta: 0, aguaT: 0, pi: 0, n: MIN, hechos: new Set(), mios: cero(), otros: {}, mandado: '', mandadoT: 0,
       agarres: new Map(), yoAtr: null, lib: {}, cap: { e3: -1, e4: -1, e5: -1 }, t4: 0, t5: 0, fin: 0, gano: false, muertos: {}, todosDesde: 0,
-      sustos: {}, flash: 0, sacude: 0, rayoT: 0, geo: null, geoT: 0, espinas: [], cabeza: null, ojoPos: null, piedras: [], rojo: {}, msg: null, musica: undefined, callado: false, golpes: 0, ultT: Date.now() };
+      sustos: {}, flash: 0, sacude: 0, rayoT: 0, geo: null, geoT: 0, espinas: [], cabeza: null, ojoPos: null, piedras: [], rojo: {}, rumbo: {}, voy: null, mira: null, ultRayo: null, dolor: 0, msg: null, musica: undefined, callado: false, golpes: 0, ultT: Date.now() };
     k.atras = lienzo('k-atras'); k.frente = lienzo('k-frente');
     document.body.classList.add('kraken'); // sin gaviotas desde que empieza a juntarse la gente
     k.reloj = setInterval(tick, 200);
@@ -80,7 +84,7 @@ window.KRAKEN = (function () {
     clearInterval(k.reloj); cancelAnimationFrame(k.raf);
     if (k.golpes) contar('kraken.golpes', k.golpes);
     document.querySelectorAll('.k-lienzo, .k-cartel, .k-poema, .k-voz, .k-cuenta, .k-barra, .k-atrapado, .k-final').forEach((n) => n.remove());
-    document.querySelectorAll('#sky .personita').forEach((el) => { el.classList.remove('k-oculta', 'k-agarrada', 'k-forceja', 'k-roja', 'k-tira'); el.querySelectorAll('.k-excl').forEach((n) => n.remove()); });
+    document.querySelectorAll('#sky .personita').forEach((el) => { el.classList.remove('k-oculta', 'k-agarrada', 'k-forceja', 'k-roja', 'k-tira', 'k-tumbada', 'k-ayuda', 'k-ayuda-i'); el.style.removeProperty('--kcae'); el.querySelectorAll('.k-excl').forEach((n) => n.remove()); });
     document.body.classList.remove('kraken', 'k-solos', 'k-brava');
     if (k.callado) callar(false);
     son('parar');
@@ -99,6 +103,7 @@ window.KRAKEN = (function () {
     if (enPelea()) pelear(t, dt);
     ambiente(t);
     pintarDom(t);
+    if (k.pi) rondas();
   }
   // Sin música de la app, todo lo que no sea gente se va, el cielo se oscurece; cada etapa con su música.
   function ambiente(t) {
@@ -216,7 +221,9 @@ window.KRAKEN = (function () {
 
   // ---------- etapas 3, 4 y 5: la pelea ----------
   function pelear(t, dt) {
-    TENT.forEach((i) => { if (!k.muertos[i] && vida('t' + i) <= 0) { k.muertos[i] = t; son('cortaTentaculo'); soltarDe(i); } });
+    let corto = false;
+    TENT.forEach((i) => { if (!k.muertos[i] && vida('t' + i) <= 0) { k.muertos[i] = t; son('cortaTentaculo'); soltarDe(i); corto = true; } });
+    if (corto && k.fase === 'e3' && !TENT.every((i) => k.muertos[i])) { k.dolor = t; son('grunido'); }
     if (k.fase === 'e3' && TENT.every((i) => k.muertos[i])) pasarA('e4', t);
     if (k.fase === 'trans4' && t >= k.t4 + TRANS.e4) { k.fase = 'e4'; pista('¡Al ojo! Abierto, pega doble', 5000); }
     if (k.fase === 'e4' && vida('ojo') <= 0) pasarA('e5', t);
@@ -286,10 +293,14 @@ window.KRAKEN = (function () {
     if (p) {
       if (A.quieta) A.quieta(p);
       if (pid !== yo()) A.globito(p, a.tipo === 'b' ? '¡Ayuda!' : a.tipo === 'd' ? '😵' : '¡Suéltenme!');
-      luego(a.tipo === 'd' ? 150 : a.tipo === 'b' ? 950 : 570, () => { if (k.agarres.get(pid) === a) { p.el.classList.add('k-agarrada'); roja(p.el); } });
+      if (a.tipo === 'd') k.ultRayo = { pid, t: Date.now() };
+      luego(a.tipo === 'd' ? 150 : a.tipo === 'b' ? 950 : 570, () => { if (k.agarres.get(pid) === a) { p.el.classList.add(a.tipo === 'd' ? 'k-tumbada' : 'k-agarrada'); roja(p.el); } });
+      // uno o dos de los demás gritan
+      gente().filter((id) => id !== pid && !k.agarres.has(id)).sort((x, y) => azar(x, a.h, 'grita') - azar(y, a.h, 'grita')).slice(0, 2)
+        .forEach((id, j) => luego(450 + j * 750, () => { const q = A.escena.get(id); if (q && !k.agarres.has(id)) A.globito(q, FRASES[azar(id, a.h) % FRASES.length](A.nombre(pid))); }));
     }
     son('agarra');
-    if (pid !== yo()) pista(a.tipo === 'b' ? `¡Agarró a ${A.nombre(pid)}! Pegale a ese tentáculo` : a.tipo === 'd' ? `¡Aturdió a ${A.nombre(pid)}! Tocalo para despertarlo` : `¡Agarró a ${A.nombre(pid)}! Tocalo para soltarlo`, 3500);
+    if (pid !== yo()) pista(a.tipo === 'b' ? `¡Agarró a ${A.nombre(pid)}! Pegale a ese tentáculo` : a.tipo === 'd' ? `¡Aturdió a ${A.nombre(pid)}! Tocalo para levantarlo` : `¡Agarró a ${A.nombre(pid)}! Tocalo para soltarlo`, 3500);
   }
   function roja(el) { el.classList.remove('k-roja'); void el.offsetWidth; el.classList.add('k-roja'); clearTimeout(el.kRoja); el.kRoja = setTimeout(() => el.classList.remove('k-roja'), 950); }
   function sacar(pid, conSonido = true) {
@@ -298,7 +309,7 @@ window.KRAKEN = (function () {
     k.agarres.delete(pid);
     delete k.lib[pid];
     const p = A.escena.get(pid);
-    if (p) p.el.classList.remove('k-agarrada', 'k-forceja');
+    if (p) { p.el.classList.remove('k-agarrada', 'k-forceja', 'k-tumbada'); p.el.style.removeProperty('--kcae'); }
     if (pid === yo()) { k.yoAtr = null; enviar({ t: 'k-libre', h: a.h }); }
     if (conSonido) { son('soltarAmigo'); if (p) A.corazon(p); }
   }
@@ -309,7 +320,7 @@ window.KRAKEN = (function () {
     k.agarres.forEach((a, pid) => {
       if (!A.escena.has(pid)) { sacar(pid, false); return; }
       if (pid !== yoId && !a.falso && t - a.visto > 6500) { sacar(pid, false); return; } // dejó de avisar
-      if (pid !== yoId && t - a.grito > 5200) { a.grito = t; const p = A.escena.get(pid); if (p) A.globito(p, GRITOS[Math.floor(Math.random() * GRITOS.length)]); }
+      if (pid !== yoId && t - a.grito > 5200) { a.grito = t; const p = A.escena.get(pid); if (p) { const l = a.tipo === 'd' ? MAREADO : GRITOS; A.globito(p, l[Math.floor(Math.random() * l.length)]); } }
     });
     const y = k.yoAtr, a = k.agarres.get(yoId);
     if (y && a) {
@@ -321,6 +332,34 @@ window.KRAKEN = (function () {
     Object.entries(k.lib).forEach(([pid, l]) => { if (l.n !== l.mande && t - (l.mandeT || 0) >= 300) { l.mande = l.n; l.mandeT = t; enviar({ t: 'k-libera', a: pid, h: l.h, n: l.n }); } });
   }
   const liberado = (pid, a) => { const l = k.lib[pid]; return l && l.h === a.h ? l.n : 0; };
+  // Cuánto lleva cada agarrado de los 100 toques para soltarse.
+  function progreso(pid, a) {
+    if (pid === yo() && k.yoAtr) return Math.min(LIBERAR, Object.values(k.yoAtr.por).reduce((s, x) => s + x, 0));
+    return Math.max(a.n || 0, liberado(pid, a) + (a.falso ? a.ayuda : 0));
+  }
+  // Los aturdidos por la deidad quedan tirados en la arena; quienes van a levantarlos se ponen alrededor y se agachan
+  // a ayudar. A medida que los ayudan, se van incorporando.
+  function rondas() {
+    const caidos = [...k.agarres.entries()].filter(([, a]) => a.tipo === 'd');
+    A.escena.forEach((p, id) => {
+      const a = k.agarres.get(id);
+      if (a && a.tipo === 'd') { a.cae = (A.hash(id) % 2 ? 1 : -1) * 80 * (1 - 0.55 * Math.min(1, progreso(id, a) / LIBERAR)); p.el.style.setProperty('--kcae', a.cae.toFixed(1) + 'deg'); }
+      let lado = 0;
+      if (!a && !p.el.classList.contains('camina')) for (const [vid] of caidos) { const v = A.escena.get(vid); if (v && Math.abs(p.x - v.x) < 9 && Math.abs(p.y - v.y) < 3.5) { lado = p.x < v.x ? 1 : -1; break; } }
+      if (p.el.classList.contains('k-ayuda') !== (lado !== 0)) p.el.classList.toggle('k-ayuda', lado !== 0);
+      if (p.el.classList.contains('k-ayuda-i') !== (lado < 0)) p.el.classList.toggle('k-ayuda-i', lado < 0);
+    });
+  }
+  // Adónde va una personita que va a levantar a un aturdido: alrededor, en ronda si son varios.
+  function destino(id) {
+    if (!k || k.fin || !k.t5) return null;
+    const ahora = Date.now(), voyA = (x) => (x === yo() ? (k.voy && ahora < k.voy.hasta ? k.voy.pid : null) : k.rumbo[x]);
+    const vic = voyA(id), a = vic && k.agarres.get(vic), v = vic && A.escena.get(vic);
+    if (!a || a.tipo !== 'd' || !v) return null;
+    const grupo = gente().filter((x) => x !== vic && voyA(x) === vic).sort(), m = Math.max(0, grupo.indexOf(id)), M = Math.max(1, grupo.length);
+    const ang = 0.35 + (m / M) * Math.PI * 2, cx = v.x + (A.hash(vic) % 2 ? 1 : -1) * 3.5;
+    return { x: clamp(cx + Math.cos(ang) * 6, 6, 94), y: v.y + Math.sin(ang) * 1.8 };
+  }
   // En el modo demo, las personitas de prueba pelean: cada una a su ritmo, a veces se distraen y la mitad ayuda a soltar.
   function falsos(t, dt) {
     const yoId = yo(), presos = [...k.agarres.entries()].filter(([, a]) => a.tipo !== 'b');
@@ -328,14 +367,20 @@ window.KRAKEN = (function () {
     const vivos = TENT.filter((i) => !k.muertos[i]);
     A.escena.forEach((p, id) => {
       if (!p.falsa || k.agarres.has(id)) return;
-      const v6 = Math.floor(t / 6000);
+      const v6 = Math.floor(t / 6000), v5 = Math.floor(t / 5000), cada = 300 + (A.hash(id) % 160);
+      let ayuda = presos.length && azar(id, 'ayuda', v5) % 3 ? presos[azar(id, 'x', v5) % presos.length] : null; // dos de cada tres van a soltar a alguien
+      const sigo = k.rumbo[id] && k.agarres.get(k.rumbo[id]);
+      if (sigo && sigo.tipo === 'd') ayuda = [k.rumbo[id], sigo]; // quien fue a levantar a alguien no lo deja hasta que se levanta
+      let rumbo = ayuda && ayuda[1].tipo === 'd' ? ayuda[0] : null;
+      if (rumbo && k.rumbo[id] !== rumbo && Object.values(k.rumbo).filter((v) => v === rumbo).length >= 3) { rumbo = null; ayuda = null; } // con tres alcanza: el resto sigue pegando
+      if ((k.rumbo[id] || null) !== rumbo) { if (rumbo) k.rumbo[id] = rumbo; else delete k.rumbo[id]; avivar(id); }
       if (azar(id, v6) % 6 === 0) return; // se distrajo
       const ritmo = 3 + ((A.hash(id) % 100) / 100) * 2; // como la gente: de 3 a 5 toques por segundo
-      const v5 = Math.floor(t / 5000), cada = 300 + (A.hash(id) % 160);
-      if (presos.length && azar(id, 'ayuda', v5) % 3) { // dos de cada tres van a soltar a alguien
-        const [pid, a] = presos[azar(id, 'x', v5) % presos.length], n = (ritmo * dt) / 1000, q = A.escena.get(pid), g = k.geo;
+      if (ayuda) {
+        const [pid, a] = ayuda, q = A.escena.get(pid), g = k.geo, n = ((a.tipo === 'd' ? 1.6 : 1) * ritmo * dt) / 1000; // levantar entre varios rinde más
+        if (a.tipo === 'd') { if (!q || Math.abs(p.x - q.x) > 10 || Math.abs(p.y - q.y) > 4) return; } // primero tiene que llegar
+        else if (q && g) { const r = q.el.getBoundingClientRect(); tirar(id, r.left + r.width / 2 - g.sx + (Math.random() - 0.5) * 8, r.top + r.height * 0.55 - g.sy, null, t, cada, false); }
         if (pid === yoId) { if (k.yoAtr) k.yoAtr.por[id] = (k.yoAtr.por[id] || 0) + n; } else a.ayuda += n;
-        if (q && g) { const r = q.el.getBoundingClientRect(); tirar(id, r.left + r.width / 2 - g.sx + (Math.random() - 0.5) * 8, r.top + r.height * 0.55 - g.sy, null, t, cada, false); }
         return;
       }
       let c = 'dios', x = 1;
@@ -405,7 +450,11 @@ window.KRAKEN = (function () {
         if (l.n < LIBERAR) l.n++;
         son('golpeTentaculo');
         A.chispas(x, y, 6, AMARILLO);
-        if (k.geo) tirar(yo(), x - k.geo.sx, y - k.geo.sy, null, t, 90, true);
+        if (a.tipo === 'd') { // a un aturdido no se le tiran piedras: tu personita va corriendo a levantarlo
+          const nuevo = !k.voy || k.voy.pid !== pid || t > k.voy.hasta;
+          k.voy = { pid, hasta: t + 4000 };
+          if (nuevo) avivar(yo());
+        } else if (k.geo) tirar(yo(), x - k.geo.sx, y - k.geo.sy, null, t, 90, true);
       }
       return true;
     }
@@ -484,7 +533,8 @@ window.KRAKEN = (function () {
     if (m.t === 'k-libre') { const a = k.agarres.get(m.de); if (a && (!m.h || a.h === m.h)) sacar(m.de); return; }
     if (m.t === 'k-libera') {
       const q = A.escena.get(m.a), g = k.geo;
-      if (q && g && m.a !== m.de) { const r = q.el.getBoundingClientRect(); tirar(m.de, r.left + r.width / 2 - g.sx, r.top + r.height * 0.55 - g.sy, null, t, 240, false); }
+      const av = k.agarres.get(m.a);
+      if (q && g && m.a !== m.de && av && av.tipo !== 'd') { const r = q.el.getBoundingClientRect(); tirar(m.de, r.left + r.width / 2 - g.sx, r.top + r.height * 0.55 - g.sy, null, t, 240, false); }
       const y = k.yoAtr, a = k.agarres.get(yo());
       if (y && a && m.a === yo() && m.h === a.h) y.por[m.de] = Math.max(y.por[m.de] || 0, Math.min(LIBERAR, +m.n || 0));
       return;
@@ -515,21 +565,19 @@ window.KRAKEN = (function () {
     if (enPelea() && !k.fin) {
       if (!b) {
         b = document.createElement('div');
-        b.className = 'barra-boss k-barra';
-        b.innerHTML = '<div class="bb-fila"><b>El Kraken <span class="bb-nivel"></span></b><span class="bb-tiempo"></span></div><div class="bb-vida"><i class="bb-golpe"></i><i class="bb-lleno"></i><span class="bb-num"></span></div><div class="bb-msg" aria-live="polite"></div>';
+        b.className = 'k-barra';
+        b.innerHTML = '<b class="k-titulo"></b><div class="bb-vida"><i class="bb-golpe"></i><i class="bb-lleno"></i></div><div class="k-msg" aria-live="polite"></div>';
         cp.appendChild(b);
       }
-      let v, max, sub, der, ayuda;
-      if (k.fase === 'e3') { v = TENT.reduce((s, i) => s + vida('t' + i), 0); max = maxi('t0') * 8; sub = '· tentáculos'; der = `${TENT.filter((i) => !k.muertos[i]).length}/8`; ayuda = 'Pegale a los tentáculos'; }
-      else if (k.fase === 'trans4' || k.fase === 'e4') { v = vida('ojo'); max = maxi('ojo'); sub = '· furioso'; der = ojoAbierto(t) ? '👁 ×2' : '—'; ayuda = 'Pegale al ojo (abierto pega doble)'; }
-      else { v = vida('dios'); max = maxi('dios'); sub = '· deidad'; der = '✶'; ayuda = 'Pegale a la deidad'; }
-      const ancho = Math.min(100, (100 * v) / max).toFixed(1) + '%';
-      b.querySelector('.bb-nivel').textContent = sub;
-      b.querySelector('.bb-tiempo').textContent = der;
+      let v, max, titulo, etapa, ayuda;
+      if (k.fase === 'e3') { v = TENT.reduce((s, i) => s + vida('t' + i), 0); max = maxi('t0') * 8; titulo = 'KRAKEN'; etapa = 'kraken'; ayuda = 'Pegale a los tentáculos'; }
+      else if (k.fase === 'trans4' || k.fase === 'e4') { v = vida('ojo'); max = maxi('ojo'); titulo = 'KRAKEN FURIOSO'; etapa = 'furioso'; ayuda = ojoAbierto(t) ? '¡Ojo abierto: pega doble!' : 'Pegale al ojo (abierto pega doble)'; }
+      else { v = vida('dios'); max = maxi('dios'); titulo = 'DEIDAD'; etapa = 'deidad'; ayuda = 'Pegale a la deidad'; }
+      const ancho = Math.min(100, (100 * v) / max).toFixed(1) + '%', tit = b.querySelector('.k-titulo');
+      if (tit.textContent !== titulo) { tit.textContent = titulo; b.dataset.etapa = etapa; }
       b.querySelector('.bb-lleno').style.width = ancho;
       b.querySelector('.bb-golpe').style.width = ancho;
-      b.querySelector('.bb-num').textContent = `${Math.ceil(v)} / ${max}`;
-      const msg = b.querySelector('.bb-msg'), fuerte = !!(k.msg && t < k.msg.hasta), txt = fuerte ? k.msg.txt : ayuda;
+      const msg = b.querySelector('.k-msg'), fuerte = !!(k.msg && t < k.msg.hasta), txt = fuerte ? k.msg.txt : ayuda;
       if (msg.textContent !== txt) msg.textContent = txt;
       msg.classList.toggle('fuerte', fuerte);
     } else if (b) b.remove();
@@ -542,7 +590,7 @@ window.KRAKEN = (function () {
       if (m.dataset.c !== clave) {
         m.dataset.c = clave;
         m.innerHTML = a.tipo === 'b' ? '<b>😵</b>¡Te agarró un tentáculo!<span>Que los demás le peguen a ese tentáculo</span>'
-          : `<b>😵</b>${a.tipo === 'd' ? '¡Te aturdió!' : '¡Te agarró!'}<span class="lib-yo"><i style="width:${Math.round(100 * (1 - n / LIBERAR))}%"></i></span><span>${a.tipo === 'd' ? 'Tus amigos te despiertan tocándote' : 'Tus amigos te sueltan tocándote'}</span>`;
+          : `<b>😵</b>${a.tipo === 'd' ? '¡Te aturdió!' : '¡Te agarró!'}<span class="lib-yo"><i style="width:${Math.round(100 * (1 - n / LIBERAR))}%"></i></span><span>${a.tipo === 'd' ? 'Tus amigos te levantan tocándote' : 'Tus amigos te sueltan tocándote'}</span>`;
       }
     } else if (m) m.remove();
   }
@@ -583,13 +631,19 @@ window.KRAKEN = (function () {
     let al = k.fase === 'espera' ? 0.06 * k.contados.length : 0.4 + 0.24 * suave((t - k.pi) / 3000);
     if (k.fin) al *= 1 - suave((t - k.fin - 2500) / 4500);
     if (al <= 0.01) return;
-    const n = k.t5 ? suave((t - k.t5) / 4000) : 0, mezcla = (r1, r2) => Math.round(r1 * (1 - n) + r2 * n);
+    const n = k.t5 ? suave((t - k.t5) / 4000) : 0, am = k.t5 ? n * (k.gano ? 1 : clamp(1 - vida('dios') / maxi('dios'), 0, 1)) : 0;
+    const col = (a, b, d) => a.map((v, j) => v + (b[j] - v) * n).map((v, j) => Math.round(v + (d[j] - v) * am)).join(', ');
     const gr = c.createLinearGradient(0, 0, 0, g.H);
-    gr.addColorStop(0, `rgba(${mezcla(70, 6)}, ${mezcla(4, 10)}, ${mezcla(16, 40)}, ${al})`);
-    gr.addColorStop(0.55, `rgba(${mezcla(14, 4)}, 4, ${mezcla(20, 28)}, ${al * 0.92})`);
-    gr.addColorStop(1, `rgba(0, 0, 0, ${al * 0.7})`);
+    gr.addColorStop(0, `rgba(${col([70, 4, 16], [6, 10, 40], [52, 58, 118])}, ${al})`);
+    gr.addColorStop(0.55, `rgba(${col([14, 4, 20], [4, 4, 28], [206, 116, 138])}, ${al * (0.92 - 0.12 * am)})`);
+    gr.addColorStop(1, `rgba(${col([0, 0, 0], [0, 0, 0], [255, 172, 112])}, ${al * (0.7 - 0.15 * am)})`);
     c.fillStyle = gr;
     c.fillRect(0, 0, g.W, g.H);
+    if (am > 0.03) { // el sol que asoma en el horizonte
+      const r = g.W * 0.85, sg = c.createRadialGradient(g.W / 2, g.marTop, 0, g.W / 2, g.marTop, r);
+      sg.addColorStop(0, `rgba(255, 220, 160, ${(0.6 * am * al).toFixed(3)})`); sg.addColorStop(0.4, `rgba(255, 160, 120, ${(0.25 * am * al).toFixed(3)})`); sg.addColorStop(1, 'rgba(255, 140, 120, 0)');
+      c.fillStyle = sg; c.fillRect(0, 0, g.W, g.H);
+    }
   }
   // Se va el agua: queda el fondo mojado y un agujero negro que gira en el medio. Con la deidad, vuelve el agua.
   function fondo(c, g, t) {
@@ -627,6 +681,8 @@ window.KRAKEN = (function () {
     const e = t - k.pi;
     let esc = 1, by = g.hy + 2, ojo = suave((e - 20500) / 1200), tipo = 'gato', al = 1, temb = 0, colgar = 0, sube = suave((e - 15200) / 5000), clip = true;
     if (!k.t4 && e > 22000 && t % 5200 < 160) ojo *= 0.1; // parpadea
+    const dolor = k.dolor && !k.t4 ? clamp(1 - (t - k.dolor) / 2000, 0, 1) : 0; // le cortaron un tentáculo
+    if (dolor > 0) { temb = 2 + 7 * dolor; ojo *= 1 - clamp(dolor * 5, 0, 1); }
     if (k.t4) { esc = 1 + 0.35 * suave((t - k.t4) / 1800); tipo = 'rojo'; temb = t - k.t4 < 3200 ? 5 : 1.4; ojo = k.fase === 'trans4' ? 1 : apertura(t); sube = 1; }
     if (k.t5) {
       const s5 = suave((t - k.t5 - 800) / 5000);
@@ -642,7 +698,7 @@ window.KRAKEN = (function () {
     }
     if (t - k.sacude < 120) temb += 2;
     const h = g.cabH * esc;
-    return { x: g.hx + (Math.random() - 0.5) * 2 * temb, by, h, w: h * 0.52, sube, ojo, tipo, al, colgar, clip, y2: (Math.random() - 0.5) * temb, redondo: k.t5 ? suave((t - k.t5 - 800) / 4000) : 0 };
+    return { x: g.hx + (Math.random() - 0.5) * 2 * temb, by, h, w: h * 0.52, sube, ojo, tipo, al, colgar, clip, y2: (Math.random() - 0.5) * temb, dolor, redondo: k.t5 ? suave((t - k.t5 - 800) / 4000) : 0 };
   }
   function espina(i, t, x, y, a, L, w0, amp = 1) {
     const F = FORMA[i], N = 22, seg = L / N, tt = t / 1000, pts = [{ x, y, w: w0 }];
@@ -719,35 +775,13 @@ window.KRAKEN = (function () {
     for (let j = R.length - 1; j >= 0; j--) poly.push(R[j]);
     return { poly, L, R };
   }
-  // La cara de abajo del tentáculo, como en la ref: una franja verde agua apagada con ventosas oscuras (violeta en la
-  // deidad), del lado de adentro de la curva. Del otro lado, un brillo apagado y, en la deidad, estrellitas.
+  // Los tentáculos son del mismo material que el cuerpo (nada encima); en la deidad llevan estrellitas, como su cuerpo.
   function detalles(c, pts, L, R, cosmico, lado, t) {
-    const n = pts.length;
-    if (n < 5) return;
-    const S = lado > 0 ? L : R, O = lado > 0 ? R : L;
-    const en = (j, f) => [S[j][0] + (pts[j].x - S[j][0]) * f, S[j][1] + (pts[j].y - S[j][1]) * f];
-    c.beginPath();
-    for (let j = 1; j < n - 1; j++) { const [x, y] = en(j, 0.14); if (j === 1) c.moveTo(x, y); else c.lineTo(x, y); }
-    for (let j = n - 2; j >= 1; j--) { const [x, y] = en(j, 0.8); c.lineTo(x, y); }
-    c.closePath();
-    c.fillStyle = cosmico ? CARA_C : CARA; c.fill();
-    c.lineWidth = 0.6; c.strokeStyle = cosmico ? 'rgba(210, 196, 255, .26)' : 'rgba(150, 196, 188, .26)';
-    for (let j = 2; j < n - 2; j += 2) {
-      const q = pts[j], r = q.w * 0.13;
-      if (r < 0.7) break;
-      const [x, y] = en(j, 0.46), p0 = pts[j - 1], p1 = pts[j + 1];
-      c.beginPath(); c.ellipse(x, y, r * 1.25, r * 0.85, Math.atan2(p1.y - p0.y, p1.x - p0.x), 0, Math.PI * 2);
-      c.fillStyle = VENTOSA; c.fill(); c.stroke();
-    }
-    c.beginPath();
-    for (let j = 1; j < n - 2; j++) { const x = O[j][0] + (pts[j].x - O[j][0]) * 0.28, y = O[j][1] + (pts[j].y - O[j][1]) * 0.28; if (j === 1) c.moveTo(x, y); else c.lineTo(x, y); }
-    c.lineWidth = 1; c.strokeStyle = BRILLO; c.stroke();
-    if (cosmico) {
-      for (let j = 3; j < n - 2; j += 4) {
-        const x = O[j][0] + (pts[j].x - O[j][0]) * 0.5, y = O[j][1] + (pts[j].y - O[j][1]) * 0.5;
-        c.fillStyle = `rgba(255, 255, 255, ${(0.45 + 0.4 * Math.sin(t / 260 + j)).toFixed(3)})`;
-        c.beginPath(); c.arc(x, y, Math.max(0.7, pts[j].w * 0.06), 0, Math.PI * 2); c.fill();
-      }
+    if (!cosmico) return;
+    for (let j = 3; j < pts.length - 2; j += 4) {
+      const f = 0.22 * Math.sin(j * 1.7), x = (L[j][0] + R[j][0]) / 2 + (L[j][0] - R[j][0]) * f, y = (L[j][1] + R[j][1]) / 2 + (L[j][1] - R[j][1]) * f;
+      c.fillStyle = `rgba(255, 255, 255, ${(0.45 + 0.4 * Math.sin(t / 260 + j)).toFixed(3)})`;
+      c.beginPath(); c.arc(x, y, Math.max(0.7, pts[j].w * 0.06), 0, Math.PI * 2); c.fill();
     }
   }
   // Un tentáculo suelto (cortado, o el que agarra a alguien): con su propio borde.
@@ -794,7 +828,7 @@ window.KRAKEN = (function () {
       c.save(); c.globalAlpha = p.al; recorte(p);
       rellenar(c, p.poly, sd, p.relleno);
       if (p.pts) detalles(c, p.pts, p.L, p.R, p.cosmico, p.lado, t);
-      const r = rojoDe(p.clave, t);
+      const r = Math.max(rojoDe(p.clave, t), pz.dolor * 0.8);
       if (r > 0) tenir(c, p.poly, sd, r); // el ojo queda por encima del destello
       if (p.extra) p.extra(c);
       c.restore();
@@ -808,11 +842,11 @@ window.KRAKEN = (function () {
       // la deidad: los ocho le salen de todo el cuerpo, como un sol de tentáculos
       if (pz.colgar <= 0.01) return out;
       const { x, cy, r } = centroDios(pz);
-      TENT.forEach((i) => {
-        const fi = -Math.PI / 2 + ((i + 0.5) / 8) * Math.PI * 2 + t / 14000;
-        const pts = espina(i, t, x + Math.cos(fi) * r * 0.78, cy + Math.sin(fi) * r * 0.78, fi + Math.PI / 2, g.tentL * 0.58 * FORMA[i].largo * pz.colgar * fuera, g.tentW * 0.95, 0.8);
-        out.push(parte(i, pts, true, pz.al, 'dios'));
-      });
+      [1.5, 1].forEach((esc) => TENT.forEach((i) => { // primero los grandes (atrás), después los chicos, intercalados
+        const fi = -Math.PI / 2 + ((i + (esc > 1 ? 0 : 0.5)) / 8) * Math.PI * 2 + t / 14000, j = esc > 1 ? (i + 3) % 8 : i;
+        const pts = espina(j, t * (esc > 1 ? 0.8 : 1), x + Math.cos(fi) * r * 0.74, cy + Math.sin(fi) * r * 0.74, fi + Math.PI / 2, g.tentL * 0.58 * esc * FORMA[j].largo * pz.colgar * fuera, g.tentW * 0.95 * esc, 0.8);
+        out.push(parte(j, pts, true, pz.al, 'dios'));
+      }));
       return out;
     }
     if (k.t4) return out;
@@ -847,7 +881,7 @@ window.KRAKEN = (function () {
     const ang = (m) => (m <= 14 ? 0.75 + (m / 14) * 0.75 : m <= 28 ? 1.5 + ((m - 14) / 14) * 0.75 : 2.25 + ((m - 28) / 8) * 0.5) * Math.PI;
     const poly = redo > 0 ? bala.map(([px, py], m) => [px + (x + Math.cos(ang(m)) * r - px) * redo, py + (cy + Math.sin(ang(m)) * r - py) * redo]) : bala;
     const ww = w / 2 + (r - w / 2) * redo, cg = c0().createLinearGradient(x - ww, 0, x + ww, 0);
-    cg.addColorStop(0, '#1c1526'); cg.addColorStop(0.3, '#09070d'); cg.addColorStop(0.7, '#09070d'); cg.addColorStop(1, '#1c1526');
+    cg.addColorStop(0, '#16121c'); cg.addColorStop(0.3, '#0d0a12'); cg.addColorStop(0.7, '#0d0a12'); cg.addColorStop(1, '#16121c');
     const ey = by - h * 0.33 + (cy - (by - h * 0.33)) * redo, er = w * 0.27 * (1 + 0.12 * redo);
     const extra = (c) => {
       c.save();
@@ -859,7 +893,7 @@ window.KRAKEN = (function () {
         c.beginPath(); c.arc(x + (u - 0.5) * w, by - v * h, rr * ks, 0, Math.PI * 2); c.fill();
       });
       c.restore();
-      ojo(c, x, ey, er, pz.ojo, pz.tipo, t);
+      ojo(c, x, ey, er, pz.ojo, pz.tipo, t, pz.tipo === 'blanco' ? miraDios(t, x, ey) : null);
     };
     out.push({ poly, al: pz.al, borde: true, relleno: cg, clip, clave: k.t5 ? 'dios' : k.t4 ? 'ojo' : '', extra });
     k.ojoPos = { x, y: ey, r: er };
@@ -870,8 +904,19 @@ window.KRAKEN = (function () {
     if (k.cabeza.y1 - k.cabeza.y0 < 20) k.cabeza = null;
     return out;
   }
+  function miraDios(t, ex, ey) {
+    let tx = Math.sin(t / 1900) * 0.4, ty = 0.26 + 0.1 * Math.sin(t / 2600 + 1);
+    const u = k.ultRayo, g = k.geo, p = u && t - u.t < 1600 && A.escena.get(u.pid);
+    if (p && g) {
+      const r = p.el.getBoundingClientRect(), dx = r.left + r.width / 2 - g.sx - ex, dy = r.top + r.height / 2 - g.sy - ey, d = Math.hypot(dx, dy) || 1;
+      tx = (dx / d) * 0.45; ty = (dy / d) * 0.45;
+    }
+    const m = k.mira || (k.mira = { x: 0, y: 0.2 });
+    m.x += (tx - m.x) * 0.12; m.y += (ty - m.y) * 0.12;
+    return m;
+  }
   // Un solo ojo: amarillo con la pupila de gato; inyectado de rojo cuando se enfurece; blanco y con destello de deidad.
-  function ojo(c, ex, ey, er, ab, tipo, t) {
+  function ojo(c, ex, ey, er, ab, tipo, t, m) {
     if (tipo === 'blanco') {
       c.save();
       c.strokeStyle = `rgba(255, 255, 255, ${0.28 + 0.12 * Math.sin(t / 400)})`; c.lineWidth = 1.4;
@@ -905,9 +950,9 @@ window.KRAKEN = (function () {
         c.quadraticCurveTo(ex + Math.cos(a + 0.18) * (r0 + r1) / 2, ey + Math.sin(a + 0.18) * (r0 + r1) / 2, ex + Math.cos(a) * r1, ey + Math.sin(a) * r1); c.stroke();
       }
     }
-    const mira = tipo === 'gato' ? Math.sin(t / 1300) * er * 0.12 : 0, ancho = tipo === 'gato' ? 0.17 : tipo === 'rojo' ? 0.1 : 0.12;
+    const mx = tipo === 'gato' ? Math.sin(t / 1300) * er * 0.12 : m ? m.x * er : 0, my = m ? m.y * er : 0, ancho = tipo === 'gato' ? 0.17 : tipo === 'rojo' ? 0.1 : 0.24;
     c.fillStyle = '#050307';
-    c.beginPath(); c.ellipse(ex + mira, ey, er * ancho, er * 0.88, 0, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.ellipse(ex + mx, ey + my, er * ancho, er * (tipo === 'blanco' ? 0.78 : 0.88), 0, 0, Math.PI * 2); c.fill();
     c.fillStyle = 'rgba(255, 255, 255, .8)';
     c.beginPath(); c.arc(ex - er * 0.36, ey - er * 0.36, er * 0.12, 0, Math.PI * 2); c.fill();
     c.restore();
@@ -942,7 +987,7 @@ window.KRAKEN = (function () {
       const px = r.left + r.width / 2 - g.sx, pie = r.bottom - g.sy - 1, dt = t - a.desde;
       if (a.tipo === 'd') {
         rayo(frente, t, px, r.top - g.sy + r.height * 0.45, dt);
-        if (dt > 140) aturdido(atras, frente, px, pie, r.width, r.top - g.sy, t, s);
+        if (dt > 140) aturdido(atras, frente, px, pie, r.width, r.height, a.cae || 0, t, s);
         return;
       }
       const rojo = a.tent != null ? rojoDe('t' + a.tent, t) : 0;
@@ -1012,20 +1057,22 @@ window.KRAKEN = (function () {
     }
     c.restore();
   }
-  // Aturdida: un aro dorado con borde rojo en los pies y estrellitas dándole vueltas a la cabeza.
-  function aturdido(atras, frente, px, pie, ancho, top, t, s) {
-    const rw = Math.max(8, ancho * 1.1);
+  // Aturdida (tirada en la arena): un aro dorado con borde rojo alrededor y estrellitas dándole vueltas a la cabeza.
+  function aturdido(atras, frente, px, pie, ancho, alto, cae, t, s) {
+    const rad = (cae * Math.PI) / 180, sn = Math.sin(rad), cs = Math.cos(rad);
+    const cx = px + sn * alto * 0.42, rw = Math.max(8, ancho * 1.1, Math.abs(sn) * alto * 0.62);
     [[atras, Math.PI, Math.PI * 2], [frente, 0, Math.PI]].forEach(([c, a0, a1]) => {
       c.save();
       c.lineCap = 'round';
-      c.beginPath(); c.ellipse(px, pie, rw, 3.6, 0, a0, a1);
+      c.beginPath(); c.ellipse(cx, pie, rw, 3.6, 0, a0, a1);
       c.lineWidth = 3.6; c.strokeStyle = 'rgba(196, 22, 40, .7)'; c.stroke();
       c.lineWidth = 1.6; c.strokeStyle = 'rgba(255, 206, 70, .95)'; c.stroke();
       c.restore();
     });
+    const hx = px + sn * alto * 0.86, hy = pie - cs * alto * 0.86;
     for (let m = 0; m < 3; m++) {
       const a = t / 380 + (m * Math.PI * 2) / 3 + s;
-      estrella(Math.sin(a) > 0 ? frente : atras, px + Math.cos(a) * rw * 0.75, top - 3 + Math.sin(a) * 2.4, 3.2);
+      estrella(Math.sin(a) > 0 ? frente : atras, hx + Math.cos(a) * 8, hy - 6 + Math.sin(a) * 2.4, 3.2);
     }
   }
   function estrella(c, x, y, r) {
@@ -1105,7 +1152,7 @@ window.KRAKEN = (function () {
         if (a.tipo === 'b' || pid === yo()) return;
         const p = A.escena.get(pid);
         if (!p) return;
-        const r = p.el.getBoundingClientRect(), n = Math.max(a.n || 0, liberado(pid, a) + (a.falso ? a.ayuda : 0));
+        const r = p.el.getBoundingClientRect(), n = progreso(pid, a);
         barra(r.left + r.width / 2 - g.sx, r.top - 30 - g.sy, Math.max(0, 1 - n / LIBERAR), '#ffc857');
       });
     }
@@ -1119,6 +1166,7 @@ window.KRAKEN = (function () {
     iniciar, toca, revisar, tocar, recibir, hola, salir,
     activo: () => !!k && !!k.pi && !k.fin, // ya llegaron los 8 (para que nada más aparezca en el mar)
     agarrada: (pid) => !!k && k.agarres.has(pid),
+    destino,
     _prueba: { estado: () => k, pegar: (c, n) => { if (k) k.mios[c] += n; } },
   };
 })();

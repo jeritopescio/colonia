@@ -2665,6 +2665,8 @@
       if (globo) p.el.appendChild(globo);
       p.el.dataset.ropa = ropa;
     }
+    // abajo, una etiquetita con su nombre (arriba quedan solo los diálogos)
+    if (!p.el.querySelector('.nombre-p')) { const n = document.createElement('span'); n.className = 'nombre-p'; n.textContent = (person(p.pid) || {}).n || p.pid; p.el.appendChild(n); }
     Object.entries(paletaPersonita(PERSONITAS[p.como])).forEach(([k, v]) => p.el.style.setProperty(k, v));
   }
   SKY.onChange(() => { escena.forEach(pintarPersonita); ponerFogon(); });
@@ -2866,7 +2868,10 @@
     if (fantasma) return despues(5000); // con el barco fantasma se quedan paradas
     if (window.KRAKEN && KRAKEN.activo()) { // con el kraken nadie se sienta: corren aterradas de un lado a otro
       if (p.sentada || p.vaASentarse) { p.vaASentarse = false; sentar(p, false); }
-      if (!KRAKEN.agarrada(p.pid)) andarA(p, 8 + Math.random() * 84, Y_ORILLA + 1 + Math.random() * (Y_CERCA - Y_ORILLA - 2));
+      if (KRAKEN.agarrada(p.pid)) return despues(1500);
+      const d = KRAKEN.destino(p.pid); // va a levantar a alguien que tiró la deidad: se queda al lado
+      if (d) { if (Math.abs(d.x - p.x) > 0.6 || Math.abs(d.y - p.y) > 0.4) andarA(p, d.x, d.y); return despues(700); }
+      andarA(p, 8 + Math.random() * 84, Y_ORILLA + 1 + Math.random() * (Y_CERCA - Y_ORILLA - 2));
       return despues(1800 + Math.random() * 2600);
     }
     const r = Math.random(), casa = casas()[p.pid], lado = () => (Math.random() < 0.5 ? 'mira-i' : 'mira-d');
@@ -2902,7 +2907,6 @@
       irASentarse(p);
       return true;
     }
-    globito(p, (person(p.pid) || {}).n || p.pid);
     if (yo) { saludar(yo); S.enviarMar({ t: 'saludo', a: p.pid }); }
     S.contar('mar.saludos');
     if (p.falsa) setTimeout(() => { saludar(p); corazon(p); globito(p, '¡Hola!'); }, 1400);
@@ -3312,8 +3316,7 @@
     if (hay && duenioDe('antorchas')) { poner('antorcha-mar a', 'antorchas', 20, 75.6, h * 0.42); poner('antorcha-mar b', 'antorchas', 80, 75.6, h * 0.42, true); }
     else sacar('antorcha-mar');
     // heladerita
-    if (hay && duenioDe('heladerita')) poner('heladerita-mar', 'heladerita', 64, 79.2, h * 0.95);
-    else sacar('heladerita-mar');
+    sacar('heladerita-mar'); // la heladerita ya no va en el mar
     // guitarra: de noche, con el fogón
     const guitarrero = hay && cosasMar() === 'fogon' && !fantasmaPeleando() ? duenioDe('guitarra') : null;
     escena.forEach((p) => {
@@ -3539,9 +3542,9 @@
     if (de('catalejo')) lujo(sky, 'catalejo-mar', 'catalejo', 14, 77.2, h * 0.95); else quitarLujo('catalejo-mar');
     // en la arena: la chozita al fondo, el sillón y el cofre al lado de su dueño, las estatuas, el pelopincho, el parlante y el castillo
     if (de('chozita')) lujo(sky, 'chozita-mar', 'chozita', 6.5, 71, h * 1.6); else quitarLujo('chozita-mar');
-    if (de('sillon')) lujo(sky, 'sillon-mar', 'sillon', 71, 72.8, h * 1.05); else quitarLujo('sillon-mar');
+    quitarLujo('sillon-mar'); // el sillón, las estatuas y la heladerita ya no van en el mar (quedan en el altar)
     if (de('cofre')) lujo(sky, 'cofre-mar', 'cofre', 86, 78.4, h * 0.85); else quitarLujo('cofre-mar');
-    revisarEstatuas(sky, de('estatuas'));
+    revisarEstatuas(sky, null);
     if (de('pelopincho')) { const el = lujo(sky, 'pelopincho-mar', 'pelopincho', 27, 81.4, h * 1.7); el.classList.toggle('calor', hace28()); } else quitarLujo('pelopincho-mar');
     const parlante = de('parlante'), fiesta = !!parlante && noche && !fantasmaPeleando();
     if (parlante) lujo(sky, 'parlante-mar', 'parlante', 58, 74.4, h * 0.62); else quitarLujo('parlante-mar');
@@ -3614,19 +3617,39 @@
     if (!duenios.length) { if (hilos) hilos.remove(); return; }
     if (!hilos) { hilos = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); hilos.setAttribute('class', 'hilos-mar'); hilos.setAttribute('viewBox', '0 0 100 100'); hilos.setAttribute('preserveAspectRatio', 'none'); sky.appendChild(hilos); }
     const viento = SKY.weather && SKY.weather.wind >= 25, enredados = duenios.length >= 3;
-    let lineas = '';
     duenios.forEach((pid, i) => {
       const p = escena.get(pid);
       if (!p || !p.el.isConnected) return;
-      const [mx, my] = enSky(p.el), manoY = my + 2.2;
+      const [mx] = enSky(p.el);
       const kx = enredados ? 50 + (i - (duenios.length - 1) / 2) * 3.5 : clamp(mx + (i % 2 ? -7 : 7), 8, 92), ky = (viento ? 17 : 27) + (i % 3) * 2;
       let el = sky.querySelector(`.barrilete-mar[data-pid="${pid}"]`);
       if (!el) { el = document.createElement('div'); el.className = 'lujo-mar barrilete-mar'; el.dataset.pid = pid; el.innerHTML = `<span class="cuerpo">${ARTE.item('barrilete', colorCosa(pid, 'barrilete'))}</span>`; sky.appendChild(el); }
       el.style.left = kx.toFixed(2) + '%'; el.style.top = ky.toFixed(2) + '%';
+      el.dataset.i = i;
       el.classList.toggle('enredado', enredados);
-      lineas += `<path d="M${mx.toFixed(2)} ${manoY.toFixed(2)} Q${((mx + kx) / 2 + (enredados ? (i - 1) * 6 : 0)).toFixed(2)} ${((manoY + ky) / 2 + 8).toFixed(2)} ${kx.toFixed(2)} ${(ky + 4).toFixed(2)}"/>`;
     });
-    hilos.innerHTML = lineas;
+    if (!hiloRaf) hiloRaf = requestAnimationFrame(hilar);
+  }
+  // El hilo se dibuja en cada cuadro, de la mano al centro del barrilete tal como se ven (los dos se deslizan).
+  let hiloRaf = 0;
+  function hilar() {
+    hiloRaf = 0;
+    const sky = document.getElementById('sky'), hilos = sky && sky.querySelector('.hilos-mar');
+    if (!hilos) return;
+    const s = sky.getBoundingClientRect();
+    if (!s.width || !s.height) { hiloRaf = requestAnimationFrame(hilar); return; }
+    const kites = [...sky.querySelectorAll('.barrilete-mar')], d = [];
+    kites.forEach((el) => {
+      const p = escena.get(el.dataset.pid);
+      if (!p || !p.el.isConnected) return;
+      const [mx, my] = enSky(p.el), manoY = my + 2.2, b = el.getBoundingClientRect(), i = +el.dataset.i || 0;
+      const kx = ((b.left + b.width / 2 - s.left) / s.width) * 100, cy = ((b.top + b.height / 2 - s.top) / s.height) * 100;
+      const qx = (mx + kx) / 2 + (el.classList.contains('enredado') ? (i - 1) * 6 : 0);
+      d.push(`M${mx.toFixed(2)} ${manoY.toFixed(2)} Q${qx.toFixed(2)} ${((manoY + cy) / 2 + 8).toFixed(2)} ${kx.toFixed(2)} ${cy.toFixed(2)}`);
+    });
+    if (hilos.childElementCount !== d.length) hilos.innerHTML = d.map(() => '<path/>').join('');
+    d.forEach((v, n) => hilos.children[n].setAttribute('d', v));
+    hiloRaf = requestAnimationFrame(hilar);
   }
 
   // La avioneta: cruza el cielo con el cartel de su dueño. Si hay varias, se turnan: una cada 40 s.
@@ -4587,6 +4610,7 @@
   if (window.KRAKEN) KRAKEN.iniciar({ escena, yo: yoEnElMar, nombre: nombreMar, S, chispas, globito, saludar, corazon, hash, prueba: PROTO, nivelPrueba: NIVEL_PRUEBA,
     // que las tuyas (y las de prueba) se pongan a correr ya, sin esperar su próximo turno
     despertar: () => escena.forEach((p) => { if (p.mia && p.el.isConnected && !p.agua) { clearTimeout(p.t); vivir(p); } }),
+    avivar: (p) => { if (p && p.mia && p.el.isConnected && !p.agua) { clearTimeout(p.t); vivir(p); } },
     // la agarró: se frena donde está (aunque iba corriendo)
     quieta: (p) => {
       if (!p || !p.el.isConnected || p.agua) return;
