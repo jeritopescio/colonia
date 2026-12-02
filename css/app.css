@@ -1226,3 +1226,30 @@ body.kraken #sky .personita.camina .respira { animation-duration: .3s; }
 .k-final em { display: block; margin-top: 8px; font-style: normal; font-size: .95rem; color: #ffc6d6; }
 .k-final.perdio b { color: #ff8da1; }
 @media (prefers-reduced-motion: reduce) { .k-voz.grito { animation: k-voz .5s ease-out both; } #sky .personita.k-agarrada svg, #sky .personita.k-tira svg, #sky .personita.k-ayuda svg { animation: none; } #sky .personita.k-agarrada.k-roja svg { animation: k-roja .9s ease-out; } }
+
+/* ---------- El Holandés del 2/12 (el último antes del kraken) ---------- */
+/* la playa se vacía (queda la gente y la tormenta) y la orilla se pone brava */
+body.h-final #sky > :not(.sky-grad):not(.stars):not(.sun):not(.clouds):not(.rain):not(.sand):not(.sea):not(.orilla):not(.personita):not(.fantasma-oscuro):not(.cielo-rojo):not(.arena-negra):not(.nubes-fantasma):not(.barco-fantasma):not(.nube-negra):not(.relampago):not(.rayo) { opacity: 0 !important; pointer-events: none !important; transition: opacity 2.4s; }
+body.h-final #sky .ola-a { animation: ola-brava-a 2.6s ease-in-out infinite alternate; }
+body.h-final #sky .ola-b { opacity: .55; animation: ola-brava-b 3.4s ease-in-out infinite alternate; }
+@keyframes ola-brava-a { from { transform: translate(-16px, 11px); } to { transform: translate(17px, -10px); } }
+@keyframes ola-brava-b { from { transform: translate(18px, -13px); } to { transform: translate(-16px, 8px); } }
+/* la cinemática: el barco crece de lejos y unas líneas cuentan lo que pasa; la barra aparece con la cuenta */
+body.h-cine .barra-boss, body.h-cine .botella-mirar { opacity: 0; pointer-events: none; transition: opacity .8s; }
+.k-poema.h-cine-txt { top: 17%; }
+.k-cuenta .h-reglas { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); width: min(320px, calc(100% - 40px)); margin: 0; text-align: center; color: #f4ead8; font-size: .95rem; line-height: 1.35; text-shadow: 0 1px 4px #000; transition: opacity .5s; }
+.k-cuenta.sale .h-reglas { opacity: 0; }
+/* la cubierta del barco, con el diálogo abajo (al ganar o al perder) */
+.cubierta { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; padding: calc(64px + env(safe-area-inset-top, 0px)) 16px 28px; background: radial-gradient(ellipse at 50% 38%, rgba(24, 16, 34, .84), rgba(6, 3, 10, .96)); pointer-events: none; animation: cubierta-entra .9s ease-out both; transition: opacity .7s; }
+.cubierta.fuera { opacity: 0; }
+.cubierta-img { width: min(360px, 100%); aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; background: #120d18; box-shadow: 0 10px 40px rgba(0, 0, 0, .6), 0 0 0 2px rgba(255, 230, 190, .12); }
+.cubierta.gana .cubierta-img { box-shadow: 0 10px 40px rgba(0, 0, 0, .6), 0 0 0 2px rgba(255, 227, 154, .3), 0 0 30px rgba(255, 210, 120, .18); }
+.cubierta-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cubierta.sin-img .cubierta-img img { object-fit: contain; padding: 8% 0 0; filter: brightness(.55) saturate(.6); animation: cubierta-mece 4s ease-in-out infinite alternate; }
+.cubierta-dlg { width: min(360px, 100%); min-height: 34%; display: grid; align-content: start; gap: 8px; color: #f4ead8; font-style: italic; font-size: 1.02rem; line-height: 1.3; }
+.cubierta-dlg p { margin: 0; animation: linea-dialogo .5s ease-out both; }
+.cubierta-dlg .capitan b { color: #ff9c8a; }
+.cubierta-dlg .esqueleto b { color: #b9f8de; }
+@keyframes cubierta-entra { from { opacity: 0; } }
+@keyframes cubierta-mece { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg) translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { body.h-final #sky .ola-a, body.h-final #sky .ola-b { animation-duration: 10s; } .cubierta.sin-img .cubierta-img img { animation: none; } }

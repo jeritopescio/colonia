@@ -3899,6 +3899,21 @@
   // celu, sin destellos ni sacudones.
   const FANTASMA_MIN = 6, SUSTOS = ['😨', '☠️', '🏴‍☠️'];
   let echadoHoy = ''; // la fecha en que lo hundieron desde este celu (por si los datos de los demás tardan en llegar)
+  // El del 2/12 (S.esFinal(), en el demo ?nivel=5) es el último antes del kraken: llega con una cinemática (de lejos, de
+  // frente, creciendo, con texto), la playa se vacía y la orilla se pone brava; cuenta 10 s con números enormes y
+  // "¡COLONIA AL ATAQUE!"; no ayudan las mascotas y es más difícil (simulado con el grupo pegando ~4 por segundo cada uno:
+  // con 6 se gana una de cada cinco; ayer, en el nivel 4, casi siempre). Si se escapa roba 3 o 4 cosas y vuelve en una hora; en la vuelta
+  // siguiente los que no estaban suman poca vida. Al ganar o perder, la cubierta del barco con el diálogo.
+  const PREVIA_FINAL = 20000, CUENTA = 10000, NUEVO_2DA = 0.4, HORA_BARCO = 3600e3;
+  const CINE = ['El viento se cortó de golpe. El mar se puso oscuro.', 'En el horizonte, una luz verde. Después, unas velas rotas.',
+    'Viene derecho a la playa. No se mueve como un barco: se mueve como si algo lo empujara desde abajo.', 'Es el Holandés Laburante. Y esta vez no viene a negociar.'];
+  const DIALOGO_GANA = [['capitan', 'Capitán', '¡¿Quiénes eran esos?!'], ['esqueleto', 'Grumete', 'Los Colonia, capitán. Los que estaban al pedo.'],
+    ['capitan', 'Capitán', 'Al pedo las pelotas. Devolvé todo.'], ['esqueleto', 'Grumete', '¿Hasta el Don Satur?'], ['capitan', 'Capitán', '¡TODO! Y anotalos en la lista de los que no se tocan.'],
+    ['esqueleto', 'Grumete', 'Capitán… ¿y eso que se mueve abajo del agua?'], ['capitan', 'Capitán', 'Rumbo norte. Ya. Nadie mire para atrás.']];
+  let perdidoT = 0; // cuándo se escapó desde este celu (por si los datos de los demás tardan en llegar)
+  const perdiAca = () => !!perdidoT && perdidoHoy === S.diaBarco() && (!S.esFinal() || Date.now() - perdidoT < HORA_BARCO);
+  const horaAR = (t) => new Date(t - 3 * 3600e3).toISOString().slice(11, 16);
+  const kson = (fn) => { try { if (window.KSON && KSON[fn]) KSON[fn](); } catch (e) { /* sin sonido */ } };
   const PERIODO_BARCO = 240000; // va y vuelve en 4 minutos
   const xBarco = (t) => 50 + 25 * Math.sin((2 * Math.PI * t) / PERIODO_BARCO); // sin salirse de la pantalla
   const vaDerecha = (t) => Math.cos((2 * Math.PI * t) / PERIODO_BARCO) > 0;
@@ -3921,7 +3936,7 @@
     if (window.KRAKEN && KRAKEN.toca()) { KRAKEN.revisar(); return; } // el día del kraken no viene el Holandés
     const mirando = !!document.getElementById('sky') && !!document.querySelector('.mirar-capa') && conPersona();
     if (!fantasma) {
-      const hoy = SKY.arDate(), echado = echadoHoy === hoy || perdidoHoy === hoy || [...escena.keys()].some((pid) => S.hundioHoy(pid) || S.perdioHoy(pid));
+      const hoy = S.diaBarco(), echado = echadoHoy === hoy || perdiAca() || [...escena.keys()].some((pid) => S.hundioHoy(pid) || S.perdioHoy(pid));
       if (mirando && escena.size >= FANTASMA_MIN && !echado) llegaFantasma();
       else if (mirando && !avisoEchado && marDesde && Date.now() - marDesde > 7000) explicarEchado(); // cuando ya llegaron todos
       return;
@@ -3935,29 +3950,36 @@
   }
   // Quien no estuvo y entra cuando ya lo hundieron: con quién se peleó y por qué no aparece (una vez por visita).
   function explicarEchado() {
-    const yo = yoEnElMar(), ids = [...escena.keys()].filter((id) => id !== yo && S.hundioHoy(id));
+    const yo = yoEnElMar(), ids = [...escena.keys()].filter((id) => id !== yo && S.hundioHoy(id)), capa = document.querySelector('.mirar-capa');
+    const decir = (html) => {
+      avisoEchado = true;
+      if (!capa) return;
+      const p = document.createElement('div');
+      p.className = 'pista-mar pista-echado';
+      p.innerHTML = html;
+      capa.appendChild(p);
+      setTimeout(() => p.classList.add('fuera'), 7000); setTimeout(() => p.remove(), 8500);
+    };
+    // el del 2/12 se escapó hace menos de una hora: a qué hora vuelve
+    const vuelve = S.esFinal() && !ids.length ? Math.max(perdiAca() ? perdidoT + HORA_BARCO : 0, ...[...escena.keys()].filter((id) => S.perdioHoy(id)).map((id) => S.vuelveBarco(id))) : 0;
+    if (vuelve > Date.now()) { decir(`El <b>Holandés</b> se fue con lo robado. Vuelve a las ${horaAR(vuelve)}: junten más gente.`); return; }
     if (!ids.length || S.hundioHoy() || S.perdioHoy()) return;
-    avisoEchado = true;
-    const capa = document.querySelector('.mirar-capa'), n = ids.map(nombreMar), quienes = n.length > 1 ? `${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}` : n[0];
-    if (!capa) return;
-    const p = document.createElement('div');
-    p.className = 'pista-mar pista-echado';
-    p.innerHTML = `Hoy ${esc(quienes)} ya ${n.length > 1 ? 'hundieron' : 'hundió'} al <b>Holandés</b>. Mañana vuelve.`;
-    capa.appendChild(p);
-    setTimeout(() => p.classList.add('fuera'), 7000); setTimeout(() => p.remove(), 8500);
+    const n = ids.map(nombreMar), quienes = n.length > 1 ? `${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}` : n[0];
+    decir(`Hoy ${esc(quienes)} ya ${n.length > 1 ? 'hundieron' : 'hundió'} al <b>Holandés</b>.${S.esFinal() ? '' : ' Mañana vuelve.'}`);
   }
   // Entraste con la pelea empezada: aparece el barco y te sumás con la hora y la vida de los demás (aunque ya sean menos de 6).
   // Con menos de 12 segundos por delante, no: no llegás a pegarle y te podría robar.
   function unirsePelea(m) {
-    const ahora = Date.now(), hoy = SKY.arDate();
+    const ahora = Date.now(), hoy = S.diaBarco();
     const dura = duraDe(m.nv != null ? m.nv : NIVEL_PRUEBA != null ? NIVEL_PRUEBA : S.nivelBarco());
-    if (fantasma || m.pi == null || !m.vm || ahora > m.pi + dura - 12000 || m.pi - ahora > 15000 || echadoHoy === hoy || perdidoHoy === hoy || S.hundioHoy() || S.perdioHoy()) return;
+    if (fantasma || m.pi == null || !m.vm || ahora > m.pi + dura - 12000 || m.pi - ahora > (S.esFinal() ? PREVIA_FINAL + 6000 : 15000) || echadoHoy === hoy || perdiAca() || S.hundioHoy() || S.perdioHoy()) return;
     llegaFantasma(m);
   }
   function llegaFantasma(con) {
-    const sky = document.getElementById('sky');
-    fantasma = { desde: Date.now(), bajo: 0 };
+    const sky = document.getElementById('sky'), final = S.esFinal();
+    fantasma = { desde: Date.now(), bajo: 0, final };
     document.body.classList.add('fantasma');
+    document.body.classList.toggle('h-final', final); // la playa se vacía y la orilla se pone brava
     const poner = (cls, html = '') => { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; sky.appendChild(el); return el; };
     poner('fantasma-oscuro');
     // más nubes negras por el cielo, más transparentes, que se mueven despacito (la que sigue al barco va adelante)
@@ -3980,20 +4002,70 @@
     fantasma.g = setTimeout(sustos, 1800);
     const capa = document.querySelector('.mirar-capa');
     if (capa) {
-      const p = document.createElement('div');
-      p.className = 'pista-mar pista-barco';
       const nvp = con && con.nv != null ? con.nv : NIVEL_PRUEBA != null ? NIVEL_PRUEBA : S.nivelBarco();
-      p.innerHTML = nvp >= BRAVO
-        ? `¡Vuelve el <b>Holandés Laburante</b>, y viene bravo! Dura 2 minutos y se mueve. A quien le da el cañón queda atrapado: suéltenlo tocando su personita ${LIBERAR} veces entre todos. Si los atrapa a todos, se escapa.`
-        : '¡El <b>Holandés Laburante</b> viene a llevarse las vacaciones! Cuando arranque, toquen el barco todos, lo más rápido que puedan: tienen un minuto. Si se escapa, les roba.';
-      capa.appendChild(p);
-      setTimeout(() => p.classList.add('fuera'), 8000); setTimeout(() => p.remove(), 9500);
+      if (!final || con) { // en el del 2/12, las reglas van con la cuenta regresiva (salvo que entres con la pelea empezada)
+        const p = document.createElement('div');
+        p.className = 'pista-mar pista-barco';
+        p.innerHTML = nvp >= BRAVO || final
+          ? `¡Vuelve el <b>Holandés Laburante</b>, y viene bravo! Dura 2 minutos y se mueve. A quien le da el cañón queda atrapado: suéltenlo tocando su personita ${LIBERAR} veces entre todos. Si los atrapa a todos, se escapa.`
+          : '¡El <b>Holandés Laburante</b> viene a llevarse las vacaciones! Cuando arranque, toquen el barco todos, lo más rápido que puedan: tienen un minuto. Si se escapa, les roba.';
+        capa.appendChild(p);
+        setTimeout(() => p.classList.add('fuera'), 8000); setTimeout(() => p.remove(), 9500);
+      }
       const bb = document.createElement('div');
       bb.className = 'barra-boss';
       bb.innerHTML = '<div class="bb-fila"><b>El Holandés Laburante <span class="bb-nivel"></span></b><span class="bb-tiempo">1:00</span></div><div class="bb-vida"><i class="bb-golpe"></i><i class="bb-lleno"></i><span class="bb-num"></span></div><div class="bb-msg" aria-live="polite"></div>';
       capa.appendChild(bb);
     }
     armarPelea(fantasma, con);
+    if (final) empezarCine(fantasma);
+  }
+  // La cinemática del 2/12: el barco aparece chiquito en el medio del horizonte, de frente, y crece hasta su tamaño (lo
+  // dibuja posBarco, cuadro a cuadro) mientras unas líneas cuentan lo que pasa. Termina cuando empieza la cuenta regresiva.
+  function empezarCine(f) {
+    const b = deFantasma('barco-fantasma');
+    if (b) b.classList.add('bravo');
+    if (!f.raf) animarBravo(f);
+    const quedan = f.inicio - CUENTA - Date.now();
+    if (quedan < 3000) return; // entró con la cuenta empezada: sin cinemática
+    document.body.classList.add('h-cine');
+    const cada = Math.max(2400, quedan / CINE.length);
+    f.cineT = CINE.map((txt, i) => setTimeout(() => lineaCine(f, txt), 700 + i * cada));
+  }
+  function lineaCine(f, txt) {
+    const cp = document.querySelector('.mirar-capa');
+    if (fantasma !== f || !cp || !document.body.classList.contains('h-cine')) return;
+    cp.querySelectorAll('.k-poema').forEach((n) => { n.classList.add('fuera'); setTimeout(() => n.remove(), 900); });
+    const el = document.createElement('p');
+    el.className = 'k-poema h-cine-txt'; el.textContent = txt;
+    cp.appendChild(el);
+  }
+  function terminarCine(f) {
+    (f.cineT || []).forEach(clearTimeout);
+    document.body.classList.remove('h-cine');
+    document.querySelectorAll('.h-cine-txt').forEach((n) => { n.classList.add('fuera'); setTimeout(() => n.remove(), 900); });
+  }
+  // La cuenta regresiva: 10 s con números enormes (los últimos tres rojos, titilando), la pantalla oscura, las reglas
+  // abajo y "¡COLONIA AL ATAQUE!". Sale de la hora de arranque compartida, así que en todos los celus va igual.
+  function cuentaFinal(f, ahora) {
+    const s = Math.ceil((f.inicio - ahora) / 1000);
+    if (s > CUENTA / 1000 || s === f.dijo) return;
+    if (document.body.classList.contains('h-cine')) terminarCine(f);
+    if (s <= 0 && (f.dijo === 0 || ahora > f.inicio + 1500)) { f.dijo = 0; return; } // ya lo dijo, o entró con la pelea empezada
+    f.dijo = Math.max(0, s);
+    const cp = document.querySelector('.mirar-capa');
+    if (!cp) return;
+    let el = cp.querySelector('.k-cuenta');
+    if (!el) {
+      el = document.createElement('div'); el.className = 'k-cuenta h-cuenta';
+      el.innerHTML = `<b></b><p class="h-reglas">Toquen el barco lo más rápido que puedan. Si el cañón atrapa a alguien, tóquenlo ${LIBERAR} veces entre todos para soltarlo.</p>`;
+      cp.appendChild(el);
+    }
+    const b = el.querySelector('b');
+    b.className = s <= 0 ? 'ya' : s <= 3 ? 'rojo' : '';
+    b.textContent = s <= 0 ? '¡COLONIA AL ATAQUE!' : String(s);
+    b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+    if (s <= 0) { kson('alAtaque'); el.classList.add('sale'); setTimeout(() => el.remove(), 1900); } else kson(s <= 3 ? 'alarma' : 'tic');
   }
   function seVaFantasma(ya) {
     if (!fantasma) return;
@@ -4003,9 +4075,10 @@
       if (fantasma.mios) S.contar('mar.golpes', fantasma.mios);
       const r = robar(fantasma); setTimeout(() => cartelRobo(r, true), 600);
     }
+    (fantasma.cineT || []).forEach(clearTimeout); cancelAnimationFrame(fantasma.raf);
     fantasma = null;
-    document.querySelectorAll('.pista-barco, .barra-boss, .mareo-yo, .dialogo-barco').forEach((n) => n.remove());
-    document.body.classList.remove('fantasma', 'relampaguea');
+    document.querySelectorAll('.pista-barco, .barra-boss, .mareo-yo, .dialogo-barco, .h-cine-txt, .h-cuenta' + (ya ? ', .cubierta' : '')).forEach((n) => n.remove());
+    document.body.classList.remove('fantasma', 'relampaguea', 'h-final', 'h-cine');
     INICIO.fantasma(false);
     document.querySelectorAll('#sky .fantasma-oscuro, #sky .cielo-rojo, #sky .arena-negra, #sky .nubes-fantasma, #sky .barco-fantasma, #sky .nube-negra, #sky .relampago, #sky .rayo').forEach((n) => {
       if (ya) { n.remove(); return; }
@@ -4031,7 +4104,10 @@
   // la pelea va y viene rápido y a los tirones, y se acerca y se aleja; sale de la hora de la pelea, así que en todos los
   // celus está en el mismo lugar. Cuando termina, se queda donde estaba.
   function posBarco(t) {
-    const f = fantasma, calma = { x: xBarco(t), f: vistaBarco(t), k: 1 };
+    const f = fantasma;
+    // el del 2/12: en la cinemática, de frente en el medio, creciendo desde lejos; en la cuenta, quieto esperando
+    if (f && f.final && f.inicio && t < f.inicio) { const u = Math.min(1, Math.max(0, (t - f.desde) / Math.max(1, f.inicio - CUENTA - f.desde))); return { x: 50, f: 1, k: 0.12 + 0.88 * suave(u) }; }
+    const calma = f && f.final ? { x: 50, f: 1, k: 1 } : { x: xBarco(t), f: vistaBarco(t), k: 1 };
     if (!f || !f.rg || !f.rg.bravo || !f.inicio) return calma;
     const u = Math.min(t, f.tFin || Infinity, f.inicio + f.rg.dura) - f.inicio;
     if (u < 0) return calma;
@@ -4116,9 +4192,10 @@
   // se escapa. Tira seguido (más seguido cuanta más gente). Números ajustados con una simulación y con los toques reales del
   // grupo (unos 3 por segundo): con 6 personas que se ayudan sale más o menos la mitad de las veces; si nadie libera, casi nunca.
   const PREVIA = 7000, AVISA_TIRO = 1600, TOQUE_MIN = 110, NIVEL_TOPE = 10, BRAVO = 4, LIBERAR = 100;
-  const duraDe = (nv) => (nv >= BRAVO ? 120000 : 60000);
-  const reglas = (nv) => {
+  const duraDe = (nv) => (nv >= BRAVO || S.esFinal() ? 120000 : 60000);
+  const reglas = (nv, final) => {
     const n = Math.min(nv, NIVEL_TOPE), b = n - BRAVO;
+    if (final) return { bravo: true, final: true, dura: 120000, vidaPor: 150, cada: 8500, mareo: 0, dobles: false };
     return b >= 0 ? { bravo: true, dura: duraDe(n), vidaPor: 120 + 5 * b, cada: Math.max(6000, 9000 - 500 * b), mareo: 0, dobles: false }
       : { bravo: false, dura: duraDe(n), vidaPor: 160 + 8 * n, cada: Math.max(9000, 15000 - 600 * n), mareo: Math.min(7000, 5000 + 250 * n), dobles: false };
   };
@@ -4130,15 +4207,18 @@
   const vidaDe = (f) => Math.max(0, f.vm - f.mios - Object.values(f.golpes).reduce((a, n) => a + n, 0) - mordidas(f));
   const mareado = (f, pid) => (f.mareados[pid] || 0) > Date.now();
   function fijarReglas(f, nv, perros, gatos) {
-    f.nv = nv; f.perros = perros || 0; f.gatos = gatos || 0;
-    f.rg = reglas(nv); f.rg.cada += Math.min(1500, 500 * f.gatos);
+    f.nv = nv; f.perros = f.final ? 0 : perros || 0; f.gatos = f.final ? 0 : gatos || 0; // en el del 2/12 no ayudan las mascotas
+    f.rg = reglas(nv, f.final); f.rg.cada += Math.min(1500, 500 * f.gatos);
   }
   const mordidas = (f) => Math.floor((f.perros || 0) * 0.5 * Math.min(f.rg.dura, Math.max(0, Date.now() - f.inicio)) / 1000);
   function armarPelea(f, con) {
     const nv = con && con.nv != null ? con.nv : NIVEL_PRUEBA != null ? NIVEL_PRUEBA : S.nivelBarco();
     const ms = [...document.querySelectorAll('#sky .mascota-mar')].map((el) => D.MASCOTAS[el.dataset.m]);
     fijarReglas(f, nv, con && con.pe != null ? con.pe : ms.filter((t) => t === 'perro').length, con && con.ga != null ? con.ga : ms.filter((t) => t === 'gato').length);
-    Object.assign(f, { inicio: Math.ceil((Date.now() + PREVIA) / 5000) * 5000, vm: f.rg.vidaPor * Math.max(FANTASMA_MIN, escena.size), golpes: {}, mios: 0, enviados: 0,
+    // en una vuelta después de perder (el del 2/12), los que no estaban en la anterior suman poca vida
+    const ids = [...escena.keys()], vuelta2 = f.final && ids.some((pid) => S.perdioDia(pid));
+    const peso = ids.reduce((a, pid) => a + (!vuelta2 || S.perdioDia(pid) ? 1 : NUEVO_2DA), 0);
+    Object.assign(f, { inicio: Math.ceil((Date.now() + (f.final ? PREVIA_FINAL : PREVIA)) / 5000) * 5000, vm: Math.round(f.rg.vidaPor * Math.max(FANTASMA_MIN, peso)), golpes: {}, mios: 0, enviados: 0,
       ultimoEnvio: 0, ultimoToque: 0, ultimoSacudon: 0, ultimaPelea: 0, msgHasta: 0, mareados: {}, tiros: new Set(), prueba: {}, pulsoT: Date.now(),
       lib: {}, yoAtrapado: null, todosDesde: 0 });
     if (con) { f.inicio = con.pi; f.vm = con.vm; f.incompleta = con.pe == null; } // se suma a una que ya estaba
@@ -4150,7 +4230,7 @@
   function pintarNivel() {
     const f = fantasma;
     if (!f || f.nv == null) return;
-    const k = Math.min(1, f.nv / 8), r = deFantasma('cielo-rojo'), a = deFantasma('arena-negra'), n = document.querySelector('.barra-boss .bb-nivel');
+    const k = f.final ? 1 : Math.min(1, f.nv / 8), r = deFantasma('cielo-rojo'), a = deFantasma('arena-negra'), n = document.querySelector('.barra-boss .bb-nivel');
     if (r) r.style.setProperty('--o', (0.1 + 0.62 * k).toFixed(2));
     if (a) a.style.setProperty('--o', (0.08 + 0.58 * k).toFixed(2));
     if (n) n.textContent = `nivel ${f.nv}`;
@@ -4174,7 +4254,8 @@
     const ahora = Date.now(), dt = ahora - f.pulsoT;
     f.pulsoT = ahora;
     if (f.mios !== f.enviados && ahora - f.ultimoEnvio >= 300) { f.enviados = f.mios; f.ultimoEnvio = ahora; S.enviarMar({ t: 'golpes', pi: f.inicio, vm: f.vm, n: f.mios }); }
-    if (!f.arranco && ahora >= f.inicio) { f.arranco = true; avisoBarra('¡AHORA! ¡Toquen el barco!', 2400); INICIO.aviso(); }
+    if (f.final) cuentaFinal(f, ahora);
+    if (!f.arranco && ahora >= f.inicio) { f.arranco = true; avisoBarra('¡AHORA! ¡Toquen el barco!', 2400); if (!f.final) INICIO.aviso(); }
     if (f.rg.bravo) pulsoBravo(f, ahora);
     if (fantasma !== f || f.escapo) return;
     for (let k = 1, cada = cadaDe(f); k * cada < f.rg.dura; k++) {
@@ -4462,7 +4543,8 @@
   function escaparse(f, atrapados) {
     if (f.escapo || f.hundido) return;
     f.escapo = true; f.tFin = Date.now(); f.yoAtrapado = null; clearInterval(f.reloj);
-    perdidoHoy = SKY.arDate();
+    perdidoHoy = S.diaBarco(); perdidoT = Date.now();
+    document.querySelectorAll('.h-cuenta').forEach((n) => n.remove());
     const v = vidaDe(f), b = deFantasma('barco-fantasma');
     pintarBarra();
     avisoBarra(atrapados ? '¡Los atrapó a todos y se escapó!' : `¡Se escapó con las vacaciones! Le quedaban ${v}.`, 60000);
@@ -4476,22 +4558,44 @@
     }
     INICIO.trueno(0.15, 0.8);
     if (f.mios) S.contar('mar.golpes', f.mios);
-    const capa = document.querySelector('.mirar-capa'), caja = document.createElement('div');
-    caja.className = 'dialogo-barco'; caja.setAttribute('aria-live', 'polite');
-    if (capa) capa.appendChild(caja);
+    const capa = document.querySelector('.mirar-capa');
+    let caja;
+    if (f.final) caja = cubierta('pierde'); // el del 2/12: la cubierta del barco, con el diálogo abajo
+    else { caja = document.createElement('div'); caja.className = 'dialogo-barco'; caja.setAttribute('aria-live', 'polite'); if (capa) capa.appendChild(caja); }
     f.dlg = DIALOGO.map(([cls, quien, txt], i) => setTimeout(() => {
-      if (fantasma !== f || f.hundido) return;
-      const l = document.createElement('p');
-      l.className = cls; l.innerHTML = `<b>${quien}:</b> —${esc(txt)}`;
-      caja.appendChild(l);
+      if (fantasma !== f || f.hundido || !caja) return;
+      lineaDialogo(caja, cls, quien, txt);
     }, 1500 + i * LINEA));
     f.v = setTimeout(() => {
       if (fantasma !== f || f.hundido) return;
       if ([...escena.keys()].some((pid) => S.hundioHoy(pid))) { f.escapo = false; hundir(); return; } // alguien lo hundió con un golpe que llegó tarde
       const robo = robar(f);
       seVaFantasma();
+      cerrarCubierta();
       setTimeout(() => cartelRobo(robo), 700);
     }, 1500 + DIALOGO.length * LINEA + 1400);
+  }
+  function lineaDialogo(caja, cls, quien, txt) {
+    const l = document.createElement('p');
+    l.className = cls; l.innerHTML = `<b>${quien}:</b> —${esc(txt)}`;
+    (caja.querySelector('.cubierta-dlg') || caja).appendChild(l);
+  }
+  // La cubierta del barco (img/mar/cubierta-gana.webp o cubierta-pierde.webp; mientras no esté, el barco de frente en la
+  // niebla) con el diálogo abajo. Tapa la playa; se va sola al final o tocándola cuando ya terminó.
+  function cubierta(tipo) {
+    const cp = document.querySelector('.mirar-capa');
+    if (!cp) return null;
+    cp.querySelectorAll('.cubierta').forEach((n) => n.remove());
+    const el = document.createElement('div');
+    el.className = 'cubierta ' + tipo; el.setAttribute('aria-live', 'polite');
+    el.innerHTML = `<div class="cubierta-img"><img src="img/mar/cubierta-${tipo}.webp?v=1" alt="" draggable="false"></div><div class="cubierta-dlg"></div>`;
+    const img = el.querySelector('img');
+    img.onerror = () => { img.onerror = null; img.src = 'img/mar/fantasma-frente.webp?v=1'; el.classList.add('sin-img'); };
+    cp.appendChild(el);
+    return el;
+  }
+  function cerrarCubierta() {
+    document.querySelectorAll('.cubierta').forEach((n) => { n.classList.add('fuera'); setTimeout(() => n.remove(), 700); });
   }
   function robar(f) {
     if (f.robado) return null;
@@ -4507,7 +4611,7 @@
       ${robo.c ? `<div class="row" style="justify-content:center"><span class="chip" style="--c:var(--rose)">−${robo.c} <span class="coin"></span></span></div>` : ''}
       <p class="small muted" style="margin:0">La experiencia no se la llevó. Lo robado sigue contando para tus logros y, si querés, lo podés volver a comprar en el kiosco.</p>
       ${seFue ? '<p class="small" style="margin:0">Te fuiste en medio de la pelea: para el Holandés, perdiste vos.</p>' : ''}
-      <p class="cumple-sub">${seFue ? 'Los que se quedaron siguen peleando.' : 'Mañana vuelve, con el mismo nivel.'}</p>
+      <p class="cumple-sub">${seFue ? 'Los que se quedaron siguen peleando.' : robo.vuelve ? `Vuelve a las ${horaAR(robo.vuelve)}. Junten más gente: los que se suman le agregan poca vida.` : 'Mañana vuelve, con el mismo nivel.'}</p>
       <button class="btn" data-close>Uff, bueno</button></div>`);
     SONIDO.no();
   }
@@ -4518,10 +4622,11 @@
     if (!f || f.hundido) return;
     if (f.escapo && f.robado) return; // ya se fue con lo robado
     f.hundido = true; f.escapo = false; f.tFin = f.tFin || Date.now(); f.yoAtrapado = null; clearTimeout(f.v); clearTimeout(f.t); clearTimeout(f.g); clearInterval(f.reloj); (f.dlg || []).forEach(clearTimeout);
-    if (perdidoHoy === SKY.arDate()) perdidoHoy = '';
-    echadoHoy = SKY.arDate();
+    if (perdidoHoy === S.diaBarco()) { perdidoHoy = ''; perdidoT = 0; }
+    echadoHoy = S.diaBarco();
     if (b) { b.classList.remove('apunta'); b.classList.add('se-hunde'); }
-    document.querySelectorAll('.pista-barco, .mareo-yo, .dialogo-barco').forEach((n) => n.remove());
+    document.querySelectorAll('.pista-barco, .mareo-yo, .dialogo-barco, .h-cuenta').forEach((n) => n.remove());
+    if (f.final) terminarCine(f);
     if (f.rg.bravo) { f.mareados = {}; pintarAtrapados(f); }
     pintarBarra(); avisoBarra('¡LO HUNDIERON! 🎉', 60000);
     if (f.mios) S.contar('mar.golpes', f.mios);
@@ -4529,18 +4634,25 @@
     setTimeout(() => INICIO.fantasma(false), 600);
     document.querySelectorAll('#sky .personita').forEach((el) => { el.classList.remove('asustada'); el.querySelectorAll('.susto').forEach((x) => x.remove()); });
     escena.forEach((p) => setTimeout(() => { saludar(p); tirarSusto(p, ['🎉', '🥳', '🙌'][hash(p.pid) % 3]); }, 300 + Math.random() * 900));
-    const premio = S.hundirBarco(f.nv || 0);
+    const premio = S.hundirBarco(f.nv || 0), devuelto = f.final ? S.devolverBarco() : null;
     setTimeout(() => seVaFantasma(), 3800);
-    setTimeout(() => premioBarco(premio, f.mios, f.nv), 3400);
+    if (!f.final) { setTimeout(() => premioBarco(premio, f.mios, f.nv), 3400); return; }
+    // el del 2/12: la cubierta con el capitán (un ojo en compota) mandando devolver todo, y después el premio
+    setTimeout(() => {
+      const caja = cubierta('gana');
+      DIALOGO_GANA.forEach(([cls, quien, txt], i) => setTimeout(() => { if (caja && caja.isConnected) lineaDialogo(caja, cls, quien, txt); }, 900 + i * LINEA));
+    }, 3600);
+    setTimeout(() => { cerrarCubierta(); premioBarco(premio, f.mios, f.nv, devuelto, true); }, 3600 + 900 + DIALOGO_GANA.length * LINEA + 1800);
   }
-  function premioBarco(premio, mios, nv) {
+  function premioBarco(premio, mios, nv, devuelto, final) {
     const it = shopItem(D.BARCO.item);
     const cosas = premio
       ? `<div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap"><span class="chip" style="--c:var(--butter)">+${premio.c} <span class="coin"></span></span><span class="chip" style="--c:var(--lav)">+${premio.s} sobre</span></div>
         ${premio.primero ? `<div class="barco-trofeo">${ARTE.item(D.BARCO.item)}</div><p class="small" style="margin:0">La <b>${esc(it.n)}</b> para tu altarcito, y una <b>misión secreta</b> nueva: la foto de todos los que estaban.</p>` : ''}`
       : '<p class="small muted" style="margin:0">Hoy ya cobraste el premio del barco. Mañana puede volver.</p>';
     sheet(`<div class="hallazgo-hoja barco-ganado"><div class="cumple-titulo">¡HUNDIERON AL HOLANDÉS LABURANTE!</div>
-      <p class="cumple-sub">Las vacaciones están a salvo. Por hoy no vuelve; mañana viene en el nivel ${(nv || 0) + 1}.</p>${mios ? `<p class="small" style="margin:0">Vos le pegaste <b>${mios}</b> ${mios === 1 ? 'vez' : 'veces'}.</p>` : ''}${cosas}
+      <p class="cumple-sub">${final ? 'Las vacaciones están a salvo… por ahora.' : `Las vacaciones están a salvo. Por hoy no vuelve; mañana viene en el nivel ${(nv || 0) + 1}.`}</p>${mios ? `<p class="small" style="margin:0">Vos le pegaste <b>${mios}</b> ${mios === 1 ? 'vez' : 'veces'}.</p>` : ''}${cosas}
+      ${devuelto && (devuelto.items.length || devuelto.c) ? `<p class="small" style="margin:0">El capitán te devolvió lo que te había robado${devuelto.items.length ? `: <b>${devuelto.items.map((id) => esc(shopItem(id).n)).join(', ')}</b>${devuelto.c ? ` y ${devuelto.c} monedas` : ''}. Ya está de vuelta en tu altarcito.` :` (${devuelto.c} monedas).`}</p>` : ''}
       <button class="btn" data-close>¡Vamos!</button></div>`);
     if (premio) { SONIDO.monedas(premio.c); setTimeout(revisarLogros, 1200); }
   }

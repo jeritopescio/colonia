@@ -383,6 +383,14 @@ window.STORE = (function () {
   const subirCuentas = () => { if (!cuentasT) cuentasT = setTimeout(() => { cuentasT = null; pushMe(); }, 20000); };
   document.addEventListener('visibilitychange', () => { if (document.hidden && cuentasT) { clearTimeout(cuentasT); cuentasT = null; pushMe(); } });
 
+  // El Holandés del 2/12 es el último antes del kraken: su día dura hasta la 1 de la mañana (por si pelean tarde) y, si se
+  // escapa, vuelve una hora después (las veces que haga falta). En el modo demo se prueba con ?nivel=5.
+  const DIA_FINAL = '2026-12-02', HORA = 3600e3;
+  const demoFinal = !live && /[?&]nivel=5(&|$)/.test(location.search);
+  const diaBarco = () => { const hoy = window.SKY.arDate(); if (demoFinal) return hoy; const antes = window.SKY.arDate(new Date(window.SKY.arNow().getTime() - HORA)); return antes === DIA_FINAL ? DIA_FINAL : hoy; };
+  const esFinal = () => demoFinal || diaBarco() === DIA_FINAL;
+  const achBarco = (pid) => (!pid || pid === s.me ? s.ach : live ? (((s.cache.players[pid] || {}).datos || {}).ach || {}) : {});
+
   const api = {
     live, ready,
     onChange(f) { listeners.push(f); },
@@ -783,18 +791,20 @@ window.STORE = (function () {
     // Cosas que se ven una sola vez por persona (también desde otro celu): se anotan en ach.
     visto(k) { return !!s.ach[k]; },
     // El Holandés Laburante: si alguien ya lo hundió hoy (mientras esté mirando el mar, no vuelve), y el premio de cada uno.
-    hundioHoy(pid) {
-      const ach = !pid || pid === s.me ? s.ach : live ? (((s.cache.players[pid] || {}).datos || {}).ach || {}) : {};
-      return !!ach['barco:' + window.SKY.arDate()];
-    },
+    diaBarco, esFinal,
+    hundioHoy(pid) { return !!achBarco(pid)['barco:' + diaBarco()]; },
     barcoPrimero() { return s.ach['barco:primero'] || null; },
+    // Se escapó hoy y todavía no puede volver (el del 2/12 vuelve a la hora).
     perdioHoy(pid) {
-      const ach = !pid || pid === s.me ? s.ach : live ? (((s.cache.players[pid] || {}).datos || {}).ach || {}) : {};
-      return !!ach['barcoPerdio:' + window.SKY.arDate()];
+      const ach = achBarco(pid), d = diaBarco();
+      return !!ach['barcoPerdio:' + d] && (!esFinal() || Date.now() - (+ach['barcoPerdioT:' + d] || 0) < HORA);
     },
+    // Estuvo en una vuelta que se perdió hoy (para la segunda vuelta: los nuevos suman poca vida), y a qué hora vuelve.
+    perdioDia(pid) { return !!achBarco(pid)['barcoPerdio:' + diaBarco()]; },
+    vuelveBarco(pid) { const t = +achBarco(pid)['barcoPerdioT:' + diaBarco()] || 0; return t ? t + HORA : 0; },
     // El nivel del Holandés: en cuántos días distintos lo hundieron antes de hoy, con los datos de todos (si se escapa, no sube).
     nivelBarco() {
-      const hoy = window.SKY.arDate(), dias = new Set();
+      const hoy = diaBarco(), dias = new Set();
       const mirar = (ach) => Object.keys(ach || {}).forEach((k) => { const m = k.match(/^barco:(\d{4}-\d{2}-\d{2})$/); if (m && m[1] < hoy) dias.add(m[1]); });
       mirar(s.ach);
       if (live) Object.values(s.cache.players).forEach((r) => mirar(((r || {}).datos || {}).ach));
@@ -802,28 +812,49 @@ window.STORE = (function () {
     },
     // Se escapó: le roba 2 cosas compradas del altarcito (ni regalos, ni las únicas, ni mascotas) y 20 monedas, una vez por día.
     // La experiencia no se toca y lo robado sigue contando para el logro de coleccionista; se puede volver a comprar.
+    // El del 2/12 se lleva 3 o 4: tres al azar y una cuarta si con tres no llega a un cuarto de lo que vale lo robable del
+    // altarcito (así a todos les toca más o menos parejo). Puede robar otra vez si pierden la segunda vuelta.
     robarBarco() {
       if (!s.me) return null;
-      const hoy = window.SKY.arDate();
-      if (s.ach['barcoPerdio:' + hoy]) return null;
+      const hoy = diaBarco(), final = esFinal(), antes = s.ach['barcoPerdio:' + hoy];
+      if (antes && (!final || Date.now() - (+s.ach['barcoPerdioT:' + hoy] || 0) < HORA - 600e3)) return null;
       const real = (id) => (D.SHOP.some((x) => x.id === id) ? id : D.ALIAS[id]);
-      const sePuede = (id) => { const it = D.SHOP.find((x) => x.id === real(id)); return it && !it.unico && !it.retirado && !(D.MASCOTAS || {})[it.id]; };
+      const it = (id) => D.SHOP.find((x) => x.id === real(id));
+      const sePuede = (id) => { const x = it(id); return x && !x.unico && !x.retirado && !(D.MASCOTAS || {})[x.id]; };
       const pueden = s.owned.map((id, i) => (id && sePuede(id) ? i : -1)).filter((i) => i >= 0), items = [];
-      for (let k = 0; k < D.BARCO.roba && pueden.length; k++) {
+      const total = pueden.reduce((a, i) => a + (it(s.owned[i]).p || 0), 0);
+      let valor = 0;
+      for (let k = 0; pueden.length && (k < (final ? 3 : D.BARCO.roba) || (final && k < 4 && valor < total * 0.25)); k++) {
         const i = pueden.splice(Math.floor(Math.random() * pueden.length), 1)[0], id = real(s.owned[i]);
+        valor += it(id).p || 0;
         s.ach['compra:' + id] = 1; s.owned[i] = null; delete s.place['o' + i]; items.push(id);
       }
       const c = Math.min(D.BARCO.robaMonedas, Math.max(0, s.coins));
       s.coins -= c;
-      s.ach['barcoPerdio:' + hoy] = items.join(',') || 'nada';
+      const previos = antes && antes !== 'nada' ? antes.split(',') : [];
+      s.ach['barcoPerdio:' + hoy] = previos.concat(items).join(',') || 'nada';
+      s.ach['barcoPerdioT:' + hoy] = Date.now();
+      s.ach['barcoMonedas:' + hoy] = (+s.ach['barcoMonedas:' + hoy] || 0) + c;
       api.contar('mar.robos');
+      save(); pushMe();
+      return { items, c, vuelve: final ? Date.now() + HORA : 0 };
+    },
+    // Si después lo hunden (el del 2/12), el capitán manda devolver todo lo que robó ese día: vuelve al cajón del altarcito.
+    devolverBarco() {
+      if (!s.me || !esFinal()) return null;
+      const hoy = diaBarco(), lista = s.ach['barcoPerdio:' + hoy];
+      if (!lista || s.ach['barcoDevuelto:' + hoy]) return null;
+      const items = lista === 'nada' ? [] : lista.split(',').filter(Boolean), c = +s.ach['barcoMonedas:' + hoy] || 0;
+      items.forEach((id) => s.owned.push(id));
+      s.coins += c;
+      s.ach['barcoDevuelto:' + hoy] = 1;
       save(); pushMe();
       return { items, c };
     },
     // El premio crece con el nivel: 50 monedas más 10 por nivel, y un sobre.
     hundirBarco(nv = 0) {
       if (!s.me) return null;
-      const hoy = window.SKY.arDate();
+      const hoy = diaBarco();
       if (s.ach['barco:' + hoy]) return null;
       const c = gana(D.BARCO.c + D.BARCO.porNivel * nv);
       s.ach['barco:' + hoy] = 1; s.ach.barcos = (s.ach.barcos || 0) + 1;
