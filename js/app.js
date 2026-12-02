@@ -2387,7 +2387,10 @@
     const alto = (e) => 1 - e.clientY / innerHeight, lado = (e) => (e.clientX / innerWidth) * 2 - 1, equis = (e) => e.clientX / innerWidth;
     capa.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button')) return;
-      if ((window.KRAKEN && KRAKEN.tocar(e.clientX, e.clientY)) || tocarSirena(e.clientX, e.clientY) || tocarAtrapado(e.clientX, e.clientY) || tocarBarco(e.clientX, e.clientY) || tocarPelota(e.clientX, e.clientY) || tocarHeladerita(e.clientX, e.clientY) || tocarMascota(e.clientX, e.clientY)
+      // con un jefe (el Holandés o el kraken) solo se pelea: ni notas, ni juguetes, ni mascotas (distraen)
+      if (window.KRAKEN && KRAKEN.tocar(e.clientX, e.clientY)) return;
+      if (hayJefe()) { if (!tocarAtrapado(e.clientX, e.clientY)) tocarBarco(e.clientX, e.clientY); return; }
+      if (tocarSirena(e.clientX, e.clientY) || tocarPelota(e.clientX, e.clientY) || tocarHeladerita(e.clientX, e.clientY) || tocarMascota(e.clientX, e.clientY)
         || tocarPaquete(e.clientX, e.clientY) || tocarCatalejo(e.clientX, e.clientY) || tocarChozita(e.clientX, e.clientY) || tocarCofre(e.clientX, e.clientY)
         || tocarCastillo(e.clientX, e.clientY) || tocarPaleta(e.clientX, e.clientY) || tocarBanana(e.clientX, e.clientY)) return; // la cola de sirena, el barco con el aro o una mascota
       if (tocarPersonita(e.clientX, e.clientY)) return; // a una personita se la toca para sentarse o saludar, no suena
@@ -2977,6 +2980,7 @@
       saludar(p);
       if (m.a === yoEnElMar()) { corazon(p); globito(p, `${(person(m.de) || {}).n || m.de} te saluda`); }
     } else if (m.t === 'nota') {
+      if (hayJefe()) return; // con un jefe no suenan notas (por si alguien tiene la versión vieja)
       INICIO.toque(m.p, m.alto, 0.7); // los amigos suenan un poquito más bajo
       chispas(m.x * innerWidth, m.y * innerHeight, 10, coloresDe(m.de));
     }
@@ -3898,6 +3902,8 @@
   // mientras esté mirando alguien que ya lo hundió hoy. Si se van antes, no se pierde nada. Con "reducir movimiento" en el
   // celu, sin destellos ni sacudones.
   const FANTASMA_MIN = 6, SUSTOS = ['😨', '☠️', '🏴‍☠️'];
+  // Hay un jefe en la playa: el Holandés (desde que aparece hasta que se va) o el kraken (desde que llegaron los 8).
+  const hayJefe = () => !!fantasma || !!(window.KRAKEN && KRAKEN.activo());
   let echadoHoy = ''; // la fecha en que lo hundieron desde este celu (por si los datos de los demás tardan en llegar)
   // El del 2/12 (S.esFinal(), en el demo ?nivel=5) es el último antes del kraken: llega con una cinemática (de lejos, de
   // frente, creciendo, con texto), la playa se vacía y la orilla se pone brava; cuenta 10 s con números enormes y
@@ -4253,7 +4259,7 @@
     if (fantasma !== f || f.hundido || f.escapo) return;
     const ahora = Date.now(), dt = ahora - f.pulsoT;
     f.pulsoT = ahora;
-    if (f.mios !== f.enviados && ahora - f.ultimoEnvio >= 300) { f.enviados = f.mios; f.ultimoEnvio = ahora; S.enviarMar({ t: 'golpes', pi: f.inicio, vm: f.vm, n: f.mios }); }
+    if (f.mios !== f.enviados && ahora - f.ultimoEnvio >= 450) { f.enviados = f.mios; f.ultimoEnvio = ahora; S.enviarMar({ t: 'golpes', pi: f.inicio, vm: f.vm, n: f.mios }); }
     if (f.final) cuentaFinal(f, ahora);
     if (!f.arranco && ahora >= f.inicio) { f.arranco = true; avisoBarra('¡AHORA! ¡Toquen el barco!', 2400); if (!f.final) INICIO.aviso(); }
     if (f.rg.bravo) pulsoBravo(f, ahora);
@@ -4279,7 +4285,9 @@
       else if (ahora - a.avise > (a.n !== a.dije ? 400 : 1300)) { a.avise = ahora; a.dije = a.n; S.enviarMar({ t: 'mareo', pi: f.inicio, h: a.h, n: a.n }); }
     }
     Object.entries(f.lib).forEach(([pid, l]) => {
-      if (l.h && l.mios && l.mios !== l.mande && ahora - (l.mandeT || 0) >= 300) { l.mande = l.mios; l.mandeT = ahora; S.enviarMar({ t: 'libera', pi: f.inicio, a: pid, h: l.h, n: l.mios }); }
+      // cuando cambian y, mientras siga atrapado, cada un segundo igual: si un mensaje se pierde, el siguiente lo repone
+      // (el atrapado se queda con el más alto de cada uno, así que repetir no suma de más)
+      if (l.h && l.mios && mareado(f, pid) && ((l.mios !== l.mande && ahora - (l.mandeT || 0) >= 300) || ahora - (l.mandeT || 0) >= 1000)) { l.mande = l.mios; l.mandeT = ahora; S.enviarMar({ t: 'libera', pi: f.inicio, a: pid, h: l.h, n: l.mios }); }
     });
     pintarAtrapados(f);
     const ids = [...escena.keys()], confirmado = (id) => (id === yo ? !!f.yoAtrapado : mareado(f, id) && !!(f.lib[id] && f.lib[id].h));

@@ -329,7 +329,13 @@ window.KRAKEN = (function () {
       else if (t - y.avise > (n !== y.dije ? 400 : 2000)) { y.avise = t; y.dije = n; a.n = n; enviar({ t: 'k-agarre', h: a.h, f: a.f, tent: a.tent, n }); }
     }
     k.agarres.forEach((x, pid) => { if (x.falso && x.tipo !== 'b' && x.ayuda + liberado(pid, x) >= LIBERAR) sacar(pid); });
-    Object.entries(k.lib).forEach(([pid, l]) => { if (l.n !== l.mande && t - (l.mandeT || 0) >= 300) { l.mande = l.n; l.mandeT = t; enviar({ t: 'k-libera', a: pid, h: l.h, n: l.n }); } });
+    // mis toques para soltar a cada uno: cuando cambian y, mientras siga agarrado, cada un segundo igual (si un mensaje
+    // se pierde, el siguiente lo repone; el agarrado se queda con el más alto de cada uno)
+    Object.entries(k.lib).forEach(([pid, l]) => {
+      const a = k.agarres.get(pid);
+      if (!l.n || !a || a.h !== l.h || a.falso) return;
+      if ((l.n !== l.mande && t - (l.mandeT || 0) >= 300) || t - (l.mandeT || 0) >= 1000) { l.mande = l.n; l.mandeT = t; enviar({ t: 'k-libera', a: pid, h: l.h, n: l.n }); }
+    });
   }
   const liberado = (pid, a) => { const l = k.lib[pid]; return l && l.h === a.h ? l.n : 0; };
   // Cuánto lleva cada agarrado de los 100 toques para soltarse.
@@ -399,7 +405,7 @@ window.KRAKEN = (function () {
   }
   function mandarGolpes(t) {
     const s = JSON.stringify(k.mios);
-    if (s === k.mandado || t - k.mandadoT < 300) return;
+    if (s === k.mandado || t - k.mandadoT < 450) return;
     k.mandado = s; k.mandadoT = t;
     enviar({ t: 'k-golpes', d: k.mios });
   }
@@ -474,15 +480,22 @@ window.KRAKEN = (function () {
     if (c === 'ojo') son(d > 1 ? 'ojoAbierto' : 'ojoCerrado'); else son('golpeTentaculo');
     A.chispas(x, y, d > 1 ? 14 : 7, d > 1 ? AMARILLO : VIOLETA);
   }
+  // A quién tocaste: la caja de la personita y la del dibujo como se ve (el aturdido está tirado de costado, así que el
+  // cuerpo y las estrellitas quedan fuera de la caja de la personita parada). Si hay varios cerca, el más cercano.
   function agarradoEn(x, y) {
-    for (const [pid] of k.agarres) {
+    let mejor = null, dmin = Infinity;
+    for (const [pid, a] of k.agarres) {
       if (pid === yo()) continue;
       const p = A.escena.get(pid);
       if (!p) continue;
-      const r = p.el.getBoundingClientRect();
-      if (x > r.left - 18 && x < r.right + 18 && y > r.top - 24 && y < r.bottom + 14) return pid;
+      const r = p.el.getBoundingClientRect(), s = a.tipo === 'd' && p.el.querySelector('svg') ? p.el.querySelector('svg').getBoundingClientRect() : r;
+      const l = Math.min(r.left, s.left), d = Math.max(r.right, s.right), ar = Math.min(r.top, s.top), ab = Math.max(r.bottom, s.bottom), m = a.tipo === 'd' ? 26 : 18;
+      if (x > l - m && x < d + m && y > ar - (a.tipo === 'd' ? 34 : 24) && y < ab + 14) {
+        const dd = Math.hypot(x - (l + d) / 2, y - (ar + ab) / 2);
+        if (dd < dmin) { dmin = dd; mejor = pid; }
+      }
     }
-    return null;
+    return mejor;
   }
   function tentEn(x, y) {
     const g = k.geo;
@@ -527,7 +540,10 @@ window.KRAKEN = (function () {
       if (!enPelea() || !p) return;
       const ya = k.agarres.get(m.de);
       if (ya && ya.h === m.h) { ya.visto = t; ya.n = +m.n || 0; }
-      else if (!ya) poner(m.de, { h: m.h, f: m.f, tipo: m.f === 'e3' ? 'b' : m.f === 'e4' ? 'x' : 'd', tent: m.tent, desde: t, visto: t, lado: p.x < 50 ? -1 : 1, n: +m.n || 0, ayuda: 0, grito: t });
+      else { // si había uno viejo (se perdió su "libre"), va el nuevo
+        if (ya) sacar(m.de, false);
+        poner(m.de, { h: m.h, f: m.f, tipo: m.f === 'e3' ? 'b' : m.f === 'e4' ? 'x' : 'd', tent: m.tent, desde: t, visto: t, lado: p.x < 50 ? -1 : 1, n: +m.n || 0, ayuda: 0, grito: t });
+      }
       return;
     }
     if (m.t === 'k-libre') { const a = k.agarres.get(m.de); if (a && (!m.h || a.h === m.h)) sacar(m.de); return; }

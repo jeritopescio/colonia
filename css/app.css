@@ -1228,8 +1228,8 @@ body.kraken #sky .personita.camina .respira { animation-duration: .3s; }
 @media (prefers-reduced-motion: reduce) { .k-voz.grito { animation: k-voz .5s ease-out both; } #sky .personita.k-agarrada svg, #sky .personita.k-tira svg, #sky .personita.k-ayuda svg { animation: none; } #sky .personita.k-agarrada.k-roja svg { animation: k-roja .9s ease-out; } }
 
 /* ---------- El Holandés del 2/12 (el último antes del kraken) ---------- */
-/* la playa se vacía (queda la gente y la tormenta) y la orilla se pone brava */
-body.h-final #sky > :not(.sky-grad):not(.stars):not(.sun):not(.clouds):not(.rain):not(.sand):not(.sea):not(.orilla):not(.personita):not(.fantasma-oscuro):not(.cielo-rojo):not(.arena-negra):not(.nubes-fantasma):not(.barco-fantasma):not(.nube-negra):not(.relampago):not(.rayo) { opacity: 0 !important; pointer-events: none !important; transition: opacity 2.4s; }
+/* con el Holandés (como con el kraken) la playa se vacía: queda la gente y la tormenta; en el del 2/12, además, la orilla brava */
+body.fantasma #sky > :not(.sky-grad):not(.stars):not(.sun):not(.clouds):not(.rain):not(.sand):not(.sea):not(.orilla):not(.personita):not(.fantasma-oscuro):not(.cielo-rojo):not(.arena-negra):not(.nubes-fantasma):not(.barco-fantasma):not(.nube-negra):not(.relampago):not(.rayo) { opacity: 0 !important; pointer-events: none !important; transition: opacity 2.4s; }
 body.h-final #sky .ola-a { animation: ola-brava-a 2.6s ease-in-out infinite alternate; }
 body.h-final #sky .ola-b { opacity: .55; animation: ola-brava-b 3.4s ease-in-out infinite alternate; }
 @keyframes ola-brava-a { from { transform: translate(-16px, 11px); } to { transform: translate(17px, -10px); } }
