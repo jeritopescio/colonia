@@ -2121,7 +2121,7 @@
   function carta(pid) {
     S.contar('tarjetas');
     const vos = pid === S.me, p = person(pid), c = (CARTAS && CARTAS[pid]) || {}, xp = vos ? S.xp : S.xpOf(pid), L = level(xp);
-    const hab = (c.hab || []).map(([k, n]) => `<div class="hab${n > 10 ? ' over' : ''}"><span>${esc(k)}</span><span class="nivel"><i style="width:${Math.min(n, 10) * 10}%"></i></span><b>${n}</b></div>`).join('');
+    const hab = (c.hab || []).map(([k, n]) => `<div class="hab${n > 10 ? ' over' : ''}${n >= 100 ? ' mil' : ''}"><span>${esc(k)}</span><span class="nivel"><i style="width:${Math.min(n, 10) * 10}%"></i></span><b>${n}</b></div>`).join('');
     const tier = tierDePid(pid), fotos = fotosDe(pid);
     sheet(`<div class="carta${c.foil ? ' foil' : ''}${tier ? ' tier-' + tier.id : ''}" style="--el:${ELEMENTO[c.e] || 'var(--butter)'}">
       <div class="carta-foto"><img src="${S.artUrl(`cartas/${pid}.webp?v=${D.CARTAS_V}`)}" alt="${esc(p.n)}"></div>

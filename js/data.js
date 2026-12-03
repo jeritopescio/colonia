@@ -579,7 +579,7 @@ window.DATA = (function () {
     gatito: 'tony', salchicha: 'tulio', champa: 'vino', balde: 'heineken' };
   const COLORS = ['#f6a38f', '#f7b3c6', '#ffe39a', '#b6e5cd', '#a9d6f0', '#cfc0f0', '#7fb8e6', '#e8735a', '#fffaf1', '#5b4d72'];
 
-  const CARTAS_V = 3; // subir cuando cambien las tarjetas del bucket (cartas/)
+  const CARTAS_V = 4; // subir cuando cambien las tarjetas del bucket (cartas/)
 
   // La foto del 8/12: dos autos, la tabla, Tulio y la colonia entera. Las cosas se destraban con la XP de todos (la meta es secreta).
   // Cada persona aparece cuando sube sus primeras "figus" figuritas; "ultimo" (quien hizo la app) aparece recién
