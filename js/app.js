@@ -1092,7 +1092,9 @@
         if (!it) { bg.remove(); return; }
         SONIDO.plop(); setTimeout(SONIDO.plop, 130);
         const mas = S.sobres();
-        const botones = mas ? `<button class="btn ghost" data-close>Listo</button><button class="btn" id="otro" style="--c:var(--rose)">Abrir otro (${mas})</button>` : '<button class="btn" data-close>Listo</button>';
+        const pc = D.COLECCION.sobres.precio, puede = !mas && S.coins >= pc && S.misRecuerdos().length < RECUERDOS.items.length;
+        const botones = mas ? `<button class="btn ghost" data-close>Listo</button><button class="btn" id="otro" style="--c:var(--rose)">Abrir otro (${mas})</button>`
+          : `${puede ? `<button class="btn ghost" id="comprarOtro">Comprar otro · ${pc} <span class="coin"></span></button>` : ''}<button class="btn" data-close>Listo</button>`;
         if (it.repetido) {
           SONIDO.monedas(it.c);
           box.innerHTML = `<div class="eyebrow">Ya tenés todos los recuerdos</div><h2>Este sobre trae monedas</h2>
@@ -1109,6 +1111,7 @@
         }
         cargarProgresivas(box);
         const o = box.querySelector('#otro'); if (o) o.addEventListener('click', abrir);
+        const co = box.querySelector('#comprarOtro'); if (co) co.addEventListener('click', () => { if (S.comprarSobre()) { SONIDO.monedas(20, -1); abrir(); } });
         render();
       };
       const n = S.sobres();
@@ -1120,6 +1123,18 @@
       box.querySelectorAll('#abrirSobre, #abrirSobre2').forEach((b) => b.addEventListener('click', abrir));
     });
     return true;
+  }
+  function comprarSobre() {
+    const p = D.COLECCION.sobres.precio;
+    if (S.coins < p) { toast(`<span>Te faltan monedas: el sobre sale ${p}.</span>`); return; }
+    sheet(`<div class="sobre-hoja"><div class="eyebrow">El baúl de la colonia</div><span class="sobre" aria-hidden="true"><span class="sobre-sello">♡</span></span>
+      <h2>¿Comprás un sobre?</h2><p class="small muted" style="margin:0">Sale ${p} <span class="coin"></span>. Te quedan ${S.coins - p}.</p>
+      <div class="row" style="justify-content:center"><button class="btn ghost" data-close>No</button><button class="btn" id="siSobre" style="--c:var(--rose)">Comprar</button></div></div>`,
+    (bg) => bg.querySelector('#siSobre').addEventListener('click', () => {
+      bg.remove();
+      if (!S.comprarSobre()) return;
+      SONIDO.monedas(20, -1); render(); mostrarSobres(true);
+    }));
   }
   function verRecuerdo(id) {
     const it = recuerdo(id);
@@ -1214,9 +1229,10 @@
       recs = `<div class="card"><div class="cuenta-baul"><b>${mias}/${total}</b><span class="small muted">${mias === total ? '¡Completaste el baúl!' : `Te faltan ${total - mias} para completarlo`}</span></div>
         <div class="spread"><div><h2>El baúl de la colonia</h2><span class="small muted">${tengo(comunes)} de ${comunes.length} fotos reales de la colonia</span></div>
           ${S.sobres() ? `<button class="btn" data-sobres style="--c:var(--rose);flex:none;white-space:nowrap">Abrir sobre (${S.sobres()})</button>` : medal(tengo(comunes) === comunes.length)}</div>
+        ${mias < total ? `<button class="btn ghost comprar-sobre" data-comprar-sobre>Comprar un sobre · ${D.COLECCION.sobres.precio} <span class="coin"></span></button>` : ''}
         <div class="recs">${comunes.map(pol).join('')}</div>
         <div class="eyebrow">De la suerte · ${tengo(raras)} de ${raras.length}</div><div class="recs">${raras.map(pol).join('')}</div>
-        <p class="small muted" style="margin:0">Te llega un sobre por cada día que entrás, por cada nivel que subís y cada 2 fotos de misiones.</p></div>`;
+        <p class="small muted" style="margin:0">Te llega un sobre por cada día que entrás, por cada nivel que subís y cada 2 fotos de misiones. También se compran: ${D.COLECCION.sobres.precio} monedas cada uno.</p></div>`;
     }
     const amigos = D.PEOPLE.filter((p) => p.id !== S.me), mis = new Set(S.misAmigos());
     const amigosCard = `<div class="card"><div class="spread"><div><h2>Figuritas de amigos</h2><span class="small muted">${amigos.filter((p) => mis.has(p.id)).length} de ${amigos.length}</span></div>${medal(amigos.every((p) => mis.has(p.id)))}</div>
@@ -2215,6 +2231,7 @@
     else if (e.target.closest('[data-sumo]')) { S.sumarme(e.target.closest('[data-sumo]').dataset.sumo); SONIDO.plop(); render(); }
     else if (e.target.closest('[data-reac]')) reaccionar(e.target.closest('[data-reac]'));
     else if (e.target.closest('[data-sobres]')) mostrarSobres(true);
+    else if (e.target.closest('[data-comprar-sobre]')) comprarSobre();
     else if (e.target.closest('[data-capsula]')) escribirCapsula();
     else if (e.target.closest('[data-capsula-leer]')) leerCapsula();
     else if (e.target.closest('[data-premios]')) abrirPremios();

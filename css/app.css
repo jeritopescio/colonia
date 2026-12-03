@@ -1045,6 +1045,7 @@ nav.tabs a.on::before { content: ""; position: absolute; inset: 0 8%; background
 .hab .nivel { position: relative; height: 11px; overflow: hidden; border: 2px solid var(--ink); border-radius: 99px; background: var(--paper); }
 .hab .nivel i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--el); }
 .carta-sec:has(.hab.mil) .hab { grid-template-columns: minmax(0, 1fr) 84px 46px; } /* un 1000 (la FACHA de Rochi) */
+.comprar-sobre { display: flex; align-items: center; gap: 6px; margin: 2px auto 10px; }
 .hab.mil b { color: #c2410c; }
 .hab.over .nivel i { background: repeating-linear-gradient(45deg, var(--el), var(--el) 5px, var(--butter) 5px, var(--butter) 10px); }
 /* experiencia: cuánto falta para el próximo nivel y de dónde sale */

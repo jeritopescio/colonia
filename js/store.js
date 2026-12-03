@@ -757,6 +757,15 @@ window.STORE = (function () {
 
     // ---------- más coleccionables ----------
     sobres() { return s.sobres || 0; },
+    // Comprar un sobre del baúl con monedas.
+    comprarSobre() {
+      const p = D.COLECCION.sobres.precio;
+      if (!s.me || s.coins < p) return false;
+      s.coins -= p; s.sobres = (s.sobres || 0) + 1;
+      api.contar('sobres.comprados'); api.contar('sobres.gastado', p);
+      save(); pushMe();
+      return true;
+    },
     misRecuerdos() { return s.recuerdos || []; },
     // Abre un sobre: un recuerdo que no tengas (a veces, una rareza de la suerte). Si ya tenés todos, monedas.
     abrirSobre(items) {

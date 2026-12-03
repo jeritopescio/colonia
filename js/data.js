@@ -241,7 +241,7 @@ window.DATA = (function () {
   // - Figuritas de amigos: la de cada persona se consigue con 2 de 3 cosas (reaccionar a una foto suya, visitar su altarcito, regalarle algo).
   // - Tu tarjeta sube de categoría con el nivel.
   const COLECCION = {
-    sobres: { inicio: 3, suerte: 0.12, repetido: 20 },
+    sobres: { inicio: 3, suerte: 0.12, repetido: 20, precio: 200 }, // precio: comprar un sobre con monedas (3/12)
     amigos: { necesita: 2, premio: 150 },
     tarjeta: [{ id: 'bronce', n: 'Bronce', lv: 5 }, { id: 'plata', n: 'Plata', lv: 10 }, { id: 'oro', n: 'Oro', lv: 15 }],
   };
