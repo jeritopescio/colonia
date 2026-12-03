@@ -204,7 +204,7 @@
           ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.l * (windy ? 0.5 : 0.18), d.y + d.l); ctx.stroke();
           d.y += d.v; d.x -= d.v * (windy ? 0.5 : 0.18);
-          if (d.y > H * 0.82) { d.y = -20; d.x = Math.random() * W * 1.2; }
+          if (d.y > H * 0.82) { d.y = -20; d.x = -20 + Math.random() * (W + H * (windy ? 0.45 : 0.18) + 40); }
         } else {
           ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.quadraticCurveTo(d.x + d.l / 2, d.y - 6, d.x + d.l, d.y); ctx.stroke();
@@ -223,7 +223,7 @@
     const n = kind === 'tormenta' ? 170 : kind === 'llovizna' ? 45 : kind === 'lluvia' ? 110 : 14;
     for (let i = 0; i < n; i++) {
       drops.push(mode === 'rain'
-        ? { x: Math.random() * innerWidth * 1.2, y: Math.random() * innerHeight, l: 10 + Math.random() * 12, v: 6 + Math.random() * 5 }
+        ? { x: -20 + Math.random() * (innerWidth + innerHeight * (windy ? 0.45 : 0.18) + 40), y: Math.random() * innerHeight, l: 10 + Math.random() * 12, v: 6 + Math.random() * 5 }
         : { x: Math.random() * innerWidth, y: Math.random() * innerHeight * 0.6, l: 30 + Math.random() * 40, v: 3 + Math.random() * 3 });
     }
     if (reduce) { cancelAnimationFrame(raf); loop(); cancelAnimationFrame(raf); raf = 0; }

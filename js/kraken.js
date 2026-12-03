@@ -6,8 +6,8 @@ window.KRAKEN = (function () {
   const MIN = 8, LIBERAR = 100;
   const POR = { tent: 30, ojo: 175, dios: 170 }; // vida por persona (cuenta como mínimo 8)
   const CADA = { e3: 7000, e4: 10000, e5: 8000 }; // cada cuánto agarra a alguien (con 8; con más, más seguido)
-  const PELEA = 44000; // de que llegan los 8 a "¡Colonia al ataque!"
-  const TRANS = { e4: 6000, e5: 7000 }; // lo que tarda en enfurecerse y en subir al cielo
+  const PELEA = 56000; // de que llegan los 8 a "¡Colonia al ataque!"
+  const TRANS = { e4: 9000, e5: 10000 }; // lo que tarda en enfurecerse y en subir al cielo
   const TENT = [0, 1, 2, 3, 4, 5, 6, 7], ORDEN = [2, 5, 0, 7, 3, 4, 1, 6]; // en qué orden salen del agujero
   const CLAVES = ['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'ojo', 'dios'];
   const POEMA = [
@@ -20,7 +20,7 @@ window.KRAKEN = (function () {
     'Allá abajo, en lo más hondo, algo abre un ojo.',
     'Son ocho. Ya no hay vuelta atrás.',
   ];
-  const VOCES = [[22500, 'Mi laburante volvió con las manos vacías.', false], [26500, 'Ya tengo sus mascotas.', false], [29500, 'DENME SUS VACACIONES.', true]];
+  const VOCES = [[22500, 'Mi laburante volvió con las manos vacías.', false], [29500, 'Ya tengo sus mascotas.', false], [35500, 'DENME SUS VACACIONES.', true]];
   const MAREADO = ['😵', '💫', '¡Ayuda!', '¡Levántenme!'];
   // lo que gritan los demás cuando agarran o aturden a alguien
   const FRASES = [(n) => `¡Cuidado, ${n.toUpperCase()}!`, (n) => `¡${n.toUpperCase()} NOOO!`, (n) => `¡Ayudemos a ${n}!`, (n) => `¡Vamos por ${n}!`, (n) => `¡${n.toUpperCase()}!`];
@@ -39,7 +39,8 @@ window.KRAKEN = (function () {
   const MANCHAS = Array.from({ length: 80 }, () => [rnd(), rnd(), 0.6 + rnd() * 1.5]);
 
   let A = null, k = null;
-  const toca = () => !!A && !!A.prueba && A.nivelPrueba === 6;
+  // En vivo: desde las 00 del jueves 3/12, mientras siga la tormenta (si pierden, se puede volver a intentar). En el demo, ?nivel=6.
+  const toca = () => !!A && ((!!A.prueba && A.nivelPrueba === 6) || (!!A.S.live && !!A.S.tormenta && A.S.tormenta() && new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16) >= '2026-12-03T00:00'));
   const yo = () => A.yo();
   const gente = () => [...A.escena.keys()];
   const capa = () => document.querySelector('.mirar-capa');
@@ -122,13 +123,13 @@ window.KRAKEN = (function () {
     k.contados = k.contados.filter((id) => A.escena.has(id));
     const nuevos = hay.filter((id) => !k.contados.includes(id));
     if (nuevos.includes(yo())) { nuevos.splice(nuevos.indexOf(yo()), 1); nuevos.unshift(yo()); }
-    if (nuevos.length && k.contados.length < MIN && t - k.ultCuenta >= (k.contados.length ? 2600 : 500)) { k.contados.push(nuevos[0]); k.ultCuenta = t; llego(k.contados.length, nuevos[0], t); }
+    if (nuevos.length && k.contados.length < MIN && t - k.ultCuenta >= (k.contados.length ? 5600 : 500)) { k.contados.push(nuevos[0]); k.ultCuenta = t; llego(k.contados.length, nuevos[0], t); }
     // quien todavía no cuenta, todavía no se ve
     A.escena.forEach((p, id) => {
       const ve = k.contados.includes(id) || k.contados.length >= MIN;
       if (p.el.classList.contains('k-oculta') === ve) { p.el.classList.toggle('k-oculta', !ve); if (ve) aparecer(p.el); }
     });
-    if (k.contados.length >= MIN && t - k.ultCuenta >= 3500) empezar(t, hay.length, true);
+    if (k.contados.length >= MIN && t - k.ultCuenta >= 6500) empezar(t, hay.length, true);
   }
   function aparecer(el) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
   function llego(n, pid, t) {
@@ -143,7 +144,7 @@ window.KRAKEN = (function () {
     const otros = k.contados.filter((id) => id !== habla && id !== yo());
     const responde = otros.includes('sofi') ? 'sofi' : otros[0] || k.contados.find((id) => id !== habla);
     luego(2600, () => { const p = A.escena.get(habla); if (p) { A.globito(p, '¿¡Vieron eso!?'); A.saludar(p); } son('vieronEso'); });
-    luego(5000, () => { const p = A.escena.get(responde); if (p) A.globito(p, '¿Y el mar? ¿Dónde está el mar?'); });
+    luego(8000, () => { const p = A.escena.get(responde); if (p) A.globito(p, '¿Y el mar? ¿Dónde está el mar?'); });
   }
   function empezar(pi, n, mio) {
     k.pi = pi; k.n = Math.max(MIN, n || MIN); k.fase = 'previa';
@@ -161,7 +162,7 @@ window.KRAKEN = (function () {
     una('cabeza', e, 15200, () => son('emergeCabeza'));
     una('ojo', e, 20500, () => son('abreElOjo'));
     VOCES.forEach(([ms, txt, grito], j) => una('voz' + j, e, ms, () => voz(txt, grito)));
-    if (e >= 0 && e < 33000) sustos(t);
+    if (e >= 0 && e < 45000) sustos(t);
     for (let s = 10; s >= 1; s--) una('c' + s, e, PELEA - s * 1000, () => cuenta(s));
     una('ya', e, PELEA, () => cuenta(0));
     if (e >= PELEA) { k.fase = 'e3'; pista('¡Pegale a los tentáculos!', 4500); }
@@ -194,7 +195,7 @@ window.KRAKEN = (function () {
     const el = document.createElement('p');
     el.className = 'k-poema'; el.textContent = txt;
     cp.appendChild(el);
-    setTimeout(() => { el.classList.add('fuera'); setTimeout(() => el.remove(), 900); }, 9000);
+    setTimeout(() => { el.classList.add('fuera'); setTimeout(() => el.remove(), 900); }, 12000);
   }
   function voz(txt, grito) {
     const cp = capa();
@@ -204,7 +205,7 @@ window.KRAKEN = (function () {
     const el = document.createElement('div');
     el.className = 'k-voz' + (grito ? ' grito' : ''); el.textContent = txt;
     cp.appendChild(el);
-    setTimeout(() => { el.classList.add('fuera'); setTimeout(() => el.remove(), 800); }, Math.max(2800, dur * 1000 + 900));
+    setTimeout(() => { el.classList.add('fuera'); setTimeout(() => el.remove(), 800); }, Math.max(5800, dur * 1000 + 3900));
   }
   function cuenta(s) {
     const cp = capa();
@@ -217,7 +218,7 @@ window.KRAKEN = (function () {
     b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
     if (s === 0) { son('alAtaque'); el.classList.add('sale'); setTimeout(() => el.remove(), 1900); } else son(s <= 3 ? 'alarma' : 'tic');
   }
-  function pista(txt, ms) { k.msg = txt ? { txt, hasta: Date.now() + ms } : null; }
+  function pista(txt, ms) { k.msg = txt ? { txt, hasta: Date.now() + ms + 3000 } : null; } // 3 s más para leer
 
   // ---------- etapas 3, 4 y 5: la pelea ----------
   function pelear(t, dt) {
@@ -435,7 +436,7 @@ window.KRAKEN = (function () {
     el.innerHTML = gano ? '<b>Las vacaciones están a salvo.</b><span>Mañana, la costa.</span><em>Volvieron las mascotas ♥</em>' : '<b>El kraken se llevó las vacaciones…</b><span>El agua vuelve, como si nada.</span><em>Pero algo quedó mirando desde abajo.</em>';
     cp.appendChild(el);
     if (gano) A.escena.forEach((p) => { A.saludar(p); A.corazon(p); });
-    setTimeout(() => { el.classList.add('fuera'); setTimeout(() => el.remove(), 1300); }, 11000);
+    setTimeout(() => { el.classList.add('fuera'); setTimeout(() => el.remove(), 1300); }, 14000);
   }
 
   // ---------- los toques ----------

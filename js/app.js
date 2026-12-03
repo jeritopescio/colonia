@@ -2391,9 +2391,10 @@
       // con un jefe (el Holandés o el kraken) solo se pelea: ni notas, ni juguetes, ni mascotas (distraen)
       if (window.KRAKEN && KRAKEN.tocar(e.clientX, e.clientY)) return;
       if (hayJefe()) { if (!tocarAtrapado(e.clientX, e.clientY)) tocarBarco(e.clientX, e.clientY); return; }
-      if (tocarSirena(e.clientX, e.clientY) || tocarPelota(e.clientX, e.clientY) || tocarHeladerita(e.clientX, e.clientY) || tocarMascota(e.clientX, e.clientY)
+      if (tormentaOn && tocarCatalejo(e.clientX, e.clientY)) return; // con la tormenta, en la playa solo queda el catalejo
+      if (!tormentaOn && (tocarSirena(e.clientX, e.clientY) || tocarPelota(e.clientX, e.clientY) || tocarHeladerita(e.clientX, e.clientY) || tocarMascota(e.clientX, e.clientY)
         || tocarPaquete(e.clientX, e.clientY) || tocarCatalejo(e.clientX, e.clientY) || tocarChozita(e.clientX, e.clientY) || tocarCofre(e.clientX, e.clientY)
-        || tocarCastillo(e.clientX, e.clientY) || tocarPaleta(e.clientX, e.clientY) || tocarBanana(e.clientX, e.clientY)) return; // la cola de sirena, el barco con el aro o una mascota
+        || tocarCastillo(e.clientX, e.clientY) || tocarPaleta(e.clientX, e.clientY) || tocarBanana(e.clientX, e.clientY))) return; // la cola de sirena, el barco con el aro o una mascota
       if (tocarPersonita(e.clientX, e.clientY)) return; // a una personita se la toca para sentarse o saludar, no suena
       if (tormentaOn) { // con la tormenta las notas salen feas (ch, pf, grr…) y no hay colchón
         chispas(e.clientX, e.clientY, 8, CHISPA_T);
@@ -2667,7 +2668,7 @@
   const dist = (a, b) => Math.hypot((a.x - b.x) * REF_W / 100, (a.y - b.y) * REF_H / 100);
   // Con 3 o más: fogón en el medio (al atardecer y de noche); de día, sombrilla con su lona a la derecha.
   const FUEGO = { x: 50, y: 76.6 }, SOMBRILLA = { x: 83.5, y: 74.3 }, LONA = { x: 77.5, y: 78.2 };
-  const cosasMar = () => (escena.size < 3 ? '' : diaAhora() < 0.5 ? 'fogon' : 'sombra');
+  const cosasMar = () => (escena.size < 3 || tormentaOn ? '' : diaAhora() < 0.5 ? 'fogon' : 'sombra');
   const COLORES_AMIGO = [['#f7b3c6', '#ffd6e2'], ['#cfc0f0', '#e6defb'], ['#b6e5cd', '#dff5ea'], ['#ffe39a', '#fff2c8'], ['#a9d6f0', '#d6eefb'], ['#f6a38f', '#fcd2c6']];
   const coloresDe = (pid) => COLORES_AMIGO[hash(pid) % COLORES_AMIGO.length];
   function pintarPersonita(p) {
@@ -3554,7 +3555,7 @@
     revisarBarriletes(sky, hay);
     revisarAvioneta(sky, hay, ahora);
     // el catalejo maldito, en la orilla a la izquierda
-    if (de('catalejo')) lujo(sky, 'catalejo-mar', 'catalejo', 14, 77.2, h * 0.95); else quitarLujo('catalejo-mar');
+    if (de('catalejo') || (hay && tormentaOn)) lujo(sky, 'catalejo-mar', 'catalejo', 14, 77.2, h * 0.95); else quitarLujo('catalejo-mar'); // con la tormenta, de todos
     // en la arena: la chozita al fondo, el sillón y el cofre al lado de su dueño, las estatuas, el pelopincho, el parlante y el castillo
     if (de('chozita')) lujo(sky, 'chozita-mar', 'chozita', 6.5, 71, h * 1.6); else quitarLujo('chozita-mar');
     quitarLujo('sillon-mar'); // el sillón, las estatuas y la heladerita ya no van en el mar (quedan en el altar)
@@ -3714,8 +3715,9 @@
   function tocarCatalejo(x, y) {
     const el = document.querySelector('#sky .catalejo-mar');
     if (!dentro(el, x, y, 12)) return false;
-    if (Date.now() - ultimoCatalejo < 8000 || document.querySelector('.lente')) return true;
+    if (Date.now() - ultimoCatalejo < 10000 || document.querySelector('.lente')) return true;
     ultimoCatalejo = Date.now();
+    if (tormentaOn) { catalejoTormenta(); return true; }
     const holandes = !fantasma && ![...escena.keys()].some((pid) => S.hundioHoy(pid));
     const vistas = [['ballena', 'Una ballena, lejos, lejos.'], ['lobo', 'Un lobo marino tomando sol en una boya.'], ['delfin', 'Delfines, saltando en fila.'],
       ['botella', 'Una botella flotando. ¿Para quién será?'], ['sirena', '¿Eso fue una cola de sirena?'], ['nada', 'Mar. Solo mar.'],
@@ -3727,9 +3729,31 @@
     lente.innerHTML = `<div class="circulo">${dibujo}</div><p>${esc(txt)}</p>`;
     document.querySelector('.mirar-capa').appendChild(lente);
     if (maldito) INICIO.trueno(0.1, 0.45); else INICIO.aviso();
-    setTimeout(() => lente.classList.add('fuera'), 4200); setTimeout(() => lente.remove(), 5000);
+    setTimeout(() => lente.classList.add('fuera'), 7200); setTimeout(() => lente.remove(), 8000);
     S.contar('mar.catalejo');
     return true;
+  }
+  // Con la tormenta el catalejo muestra pistas de lo que viene (sin decir qué es).
+  const REMOLINO_SVG = '<svg viewBox="0 0 100 60" class="vista-svg" preserveAspectRatio="xMidYMid slice"><ellipse cx="50" cy="30" rx="46" ry="22" fill="#0b0d14"/><path d="M50 30m-40 0a40 18 0 1 1 80 0a32 14 0 1 1 -64 0a24 10 0 1 1 48 0a16 7 0 1 1 -32 0" fill="none" stroke="#9c8c98" stroke-width="1.6" opacity=".7"/></svg>';
+  function catalejoTormenta() {
+    const vistas = [
+      [REMOLINO_SVG, 'El remolino no para de crecer.', true],
+      ['<svg viewBox="0 0 100 60" class="vista-svg" preserveAspectRatio="xMidYMid slice"><rect width="100" height="60" fill="#121a24"/><circle cx="34" cy="38" r="7" fill="none" stroke="#c9d6e0" stroke-width="1.4"/><circle cx="52" cy="26" r="11" fill="none" stroke="#c9d6e0" stroke-width="1.4"/><circle cx="66" cy="42" r="5" fill="none" stroke="#c9d6e0" stroke-width="1.2"/><circle cx="44" cy="48" r="3" fill="none" stroke="#c9d6e0"/></svg>', 'Burbujas enormes, en el medio del mar.', false],
+      ['<svg viewBox="0 0 100 60" class="vista-svg" preserveAspectRatio="xMidYMid slice"><rect width="100" height="60" fill="#121a24"/><path d="M8 40C30 30 52 46 70 34S92 30 96 36" stroke="#05060a" stroke-width="9" fill="none" stroke-linecap="round" opacity=".85"/></svg>', 'Una sombra larga pasó por abajo del agua.', true],
+      [`<span class="vista-huellas">${PATA}${PATA}${PATA}</span>`, 'Las huellitas de las mascotas terminan en el agua.', false],
+      ['<img class="vista-barco" src="img/mar/fantasma.webp?v=1" alt="">', 'El Holandés, rumbo norte. No mira para atrás.', false],
+      ['<svg viewBox="0 0 100 60" class="vista-svg" preserveAspectRatio="xMidYMid slice"><rect width="100" height="60" fill="#0c0f16"/><circle cx="30" cy="36" r="1.8" fill="#ffd24a"/><circle cx="56" cy="30" r="1.4" fill="#ffd24a"/><circle cx="72" cy="40" r="1.6" fill="#ffd24a"/><circle cx="45" cy="44" r="1.1" fill="#ffd24a"/></svg>', 'Algo amarillo brilló abajo del agua.', true],
+      ['', 'Mar. Demasiado quieto.', false],
+      [`<span class="vista-cosa">${ARTE.item('botella')}</span>`, 'Otra botella. Adentro dice: "los 8, juntos".', false],
+    ];
+    const [dibujo, txt, maldito] = vistas[Math.floor(Math.random() * vistas.length)];
+    const lente = document.createElement('div');
+    lente.className = 'lente' + (maldito ? ' maldita' : '');
+    lente.innerHTML = `<div class="circulo">${dibujo}</div><p>${esc(txt)}</p>`;
+    document.querySelector('.mirar-capa').appendChild(lente);
+    if (maldito && window.KSON) KSON.relampago(0.4);
+    setTimeout(() => lente.classList.add('fuera'), 7200); setTimeout(() => lente.remove(), 8000);
+    S.contar('mar.catalejo'); S.contar('tormenta.catalejo');
   }
 
   // La chozita: si golpeás, contestan.

@@ -1277,8 +1277,14 @@ body.mirando #sky .t-huellas { transform: translateY(-20vh); transform: translat
 /* todo lo que está en la playa queda en penumbra (menos la gente, que se oscurece aparte) y con el relámpago se ilumina */
 body.tormenta #sky > :not(.sky-grad):not(.stars):not(.sun):not(.clouds):not(.rain):not(.sand):not(.sea):not(.orilla):not(.personita):not(.t-lienzo):not(.t-flash):not(.t-rayo):not(.t-huellas):not(.k-lienzo) { filter: brightness(.55) saturate(.65); transition: filter .15s; }
 body.tormenta.t-destello #sky > :not(.sky-grad):not(.stars):not(.sun):not(.clouds):not(.rain):not(.sand):not(.sea):not(.orilla):not(.personita):not(.t-lienzo):not(.t-flash):not(.t-rayo):not(.t-huellas):not(.k-lienzo) { filter: brightness(1.05) saturate(.8); }
-body.tormenta #sky .personita svg { filter: brightness(.8) saturate(.75); transition: filter .15s; }
-body.tormenta.t-destello #sky .personita svg { filter: brightness(1.08) saturate(.85); }
+body.tormenta:not(.kraken) #sky .personita svg { filter: brightness(.8) saturate(.75); transition: filter .15s; }
+body.tormenta.t-destello:not(.kraken) #sky .personita svg { filter: brightness(1.08) saturate(.85); }
+body.tormenta #sky > :not(.sky-grad):not(.stars):not(.sun):not(.clouds):not(.rain):not(.sand):not(.sea):not(.orilla):not(.personita):not(.t-lienzo):not(.t-flash):not(.t-rayo):not(.t-huellas):not(.k-lienzo):not(.catalejo-mar) { opacity: 0 !important; pointer-events: none !important; transition: opacity 1.6s; }
+.lente .vista-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lente .vista-huellas { display: flex; gap: 6px; width: 70%; margin: auto; color: #3a2e34; }
+.lente .vista-huellas svg { width: 33%; fill: currentColor; }
+.lente .vista-huellas svg:nth-child(2) { transform: translateY(-8px) rotate(8deg); opacity: .8; }
+.lente .vista-huellas svg:nth-child(3) { transform: translateY(-16px) rotate(-6deg); opacity: .6; }
 /* los altarcitos: el mismo cielo (los pintados, teñidos), las cosas en penumbra, y el relámpago */
 body.tormenta .altar.pintado .mundo::before { background: linear-gradient(180deg, #2a0c11 0%, #7a2a2c calc(30% / var(--v, 1)), #4c3c42 calc(36% / var(--v, 1)), #5c4c52 100%), var(--fondo, url(../img/altar/fondo.webp?v=2)) top center / 100% auto no-repeat, #f5dfc2; background-blend-mode: multiply; }
 body.tormenta .altar.pintado .arena-lote { background: linear-gradient(#5c4c52, #5c4c52), var(--arena) center 6px / 100% auto repeat-y, #f5dfc2; background-blend-mode: multiply; }
