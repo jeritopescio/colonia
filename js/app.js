@@ -3331,7 +3331,9 @@
   // las antorchas a los costados (de noche iluminan la arena), la heladerita (tocarla es brindar: si brindan 3 o más casi a la
   // vez, chin chin y 5 monedas, una vez por día), la guitarra (de noche, con el fogón, su dueño toca: la música suma arpegios
   // y los toques suenan a guitarra) y las pelotas de vóley o de fútbol (cada uno la suya, para hacer jueguito).
-  const duenioDe = (id) => [...escena.keys()].sort().find((pid) => tieneCosa(pid, id));
+  // 3/12: el pelopincho y las paletas ya no salen en Mirar el mar (siguen en el altarcito).
+  const FUERA_DEL_MAR = new Set(['pelopincho', 'paletas']);
+  const duenioDe = (id) => (FUERA_DEL_MAR.has(id) ? undefined : [...escena.keys()].sort().find((pid) => tieneCosa(pid, id)));
   function revisarRonda() {
     const sky = document.getElementById('sky');
     if (!sky) return;
