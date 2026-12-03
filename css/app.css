@@ -1297,7 +1297,7 @@ body.tormenta .altar::after { content: ""; position: absolute; inset: 0; z-index
 body.tormenta.t-destello .altar::after { animation: relampago .6s ease-out; }
 .altar .pata-altar { position: absolute; z-index: 2; aspect-ratio: 1; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); color: rgba(16, 8, 12, .8); pointer-events: none; }
 /* la botella del mar se mece y brilla un poco: trae algo */
-body.tormenta .botella-mirar { opacity: 1; animation: botella-t 2.6s ease-in-out infinite alternate; box-shadow: 0 0 12px rgba(255, 214, 170, .45); }
+body.tormenta:not(.kraken) .botella-mirar { opacity: 1; animation: botella-t 2.6s ease-in-out infinite alternate; box-shadow: 0 0 12px rgba(255, 214, 170, .45); }
 @keyframes botella-t { from { transform: translateY(0) rotate(-7deg); } to { transform: translateY(-4px) rotate(6deg); } }
 .nota-mojada { display: grid; gap: 14px; justify-items: center; text-align: center; }
 .nota-mojada .papel { position: relative; width: min(100%, 300px); padding: 26px 22px; border-radius: 6px 10px 7px 12px; transform: rotate(-1.5deg); color: #3b2f3a;
