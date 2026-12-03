@@ -424,6 +424,7 @@ window.KRAKEN = (function () {
     son(gano ? 'victoria' : 'derrota');
     if (!remoto) enviar({ t: 'k-fin', g: gano ? 1 : 0 });
     contar(gano ? 'kraken.ganado' : 'kraken.perdido');
+    if (gano && A.premio) A.premio(); // 500 monedas, un sobre y la insignia (la hoja sale después del cartel final)
     if (k.golpes) { contar('kraken.golpes', k.golpes); k.golpes = 0; }
     document.querySelectorAll('.k-barra, .k-atrapado').forEach((n) => n.remove());
     luego(2600, () => final(gano));

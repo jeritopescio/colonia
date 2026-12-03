@@ -4764,6 +4764,7 @@
   if (PROTO) window.__prueba = { capsulaHTML, escribirCapsula, leerCapsula, horaHTML, abrirPremios, ganadoresPremios, verWrapped };
   if (PROTO) window.__mar = { recibir: recibirMar, explicar: explicarEchado, delfin, sirena: () => { if (!solo) solo = { d: 0 }; sirena(); }, escapar: () => fantasma && fantasma.inicio && escaparse(fantasma), barco: () => fantasma && { inicio: fantasma.inicio, nv: fantasma.nv, perros: fantasma.perros, gatos: fantasma.gatos, vm: fantasma.vm, vida: vidaDe(fantasma), dura: fantasma.rg.dura, cada: cadaDe(fantasma), atrapados: [...escena.keys()].filter((id) => mareado(fantasma, id)), yo: fantasma.yoAtrapado && fantasma.yoAtrapado.n, pos: posBarco(Date.now()), mios: fantasma.mios, hundido: !!fantasma.hundido, escapo: !!fantasma.escapo } }; // para probar en el modo demo
   if (window.KRAKEN) KRAKEN.iniciar({ escena, yo: yoEnElMar, nombre: nombreMar, S, chispas, globito, saludar, corazon, hash, prueba: PROTO, nivelPrueba: NIVEL_PRUEBA,
+    premio: () => premioKraken(2600 + 14000 + 1200),
     // que las tuyas (y las de prueba) se pongan a correr ya, sin esperar su próximo turno
     despertar: () => escena.forEach((p) => { if (p.mia && p.el.isConnected && !p.agua) { clearTimeout(p.t); vivir(p); } }),
     avivar: (p) => { if (p && p.mia && p.el.isConnected && !p.agua) { clearTimeout(p.t); vivir(p); } },
@@ -4841,11 +4842,27 @@
       if (ve) setTimeout(avisarMascotas, 2500);
     } else if (!desdeRender && tormentaOn && S.me && !S.visto('tormenta:mascotas')) avisarMascotas(); // si había otra hoja abierta, después
     // cuando termina (le ganaron al kraken), vuelven las mascotas
+    // a los que no estaban mirando el mar cuando le ganaron al kraken, también les llega el premio
+    if (!datos && S.me && S.krakenVencido() && !S.visto('kraken:premio') && !document.body.classList.contains('kraken') && !document.hidden && !document.querySelector('.sheet-bg')) premioKraken(1200);
     if (!datos && S.me && S.visto('tormenta:mascotas') && !S.visto('tormenta:vuelven') && !document.body.classList.contains('kraken') && !document.hidden) {
       S.marcar('tormenta:vuelven');
       setTimeout(() => toast('<span style="font-size:1.4rem">🐾</span><span><b>¡Volvieron las mascotas!</b> Están otra vez en los altarcitos y en la playa.</span>', 6000), 1500);
     }
     sonidoTormenta();
+  }
+  // El premio del kraken (una vez por persona): se cobra ya y la hoja sale un rato después.
+  function premioKraken(ms) {
+    const p = S.premioKraken();
+    if (!p) return;
+    setTimeout(() => {
+      const it = shopItem('kraken');
+      sheet(`<div class="hallazgo-hoja barco-ganado"><div class="cumple-titulo">¡LA COLONIA VENCIÓ AL KRAKEN!</div>
+        <p class="cumple-sub">Las vacaciones están a salvo. Premio para toda la colonia.</p>
+        <div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap"><span class="chip" style="--c:var(--butter)">+${p.c} <span class="coin"></span></span><span class="chip" style="--c:var(--lav)">+${p.s} sobre</span></div>
+        <div class="barco-trofeo">${ARTE.item('kraken')}</div><p class="small" style="margin:0">La <b>${esc(it.n)}</b> para tu altarcito.</p>
+        <button class="btn" data-close>¡Vamos!</button></div>`);
+      SONIDO.monedas(p.c); setTimeout(revisarLogros, 1200);
+    }, ms);
   }
   // El dron y las olas oscuras suenan en la portada (donde estaría la música de la playa); el remolino, mirando el mar.
   function sonidoTormenta() {

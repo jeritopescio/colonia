@@ -808,6 +808,17 @@ window.STORE = (function () {
     visto(k) { return !!s.ach[k]; },
     // El Holandés Laburante: si alguien ya lo hundió hoy (mientras esté mirando el mar, no vuelve), y el premio de cada uno.
     diaBarco, esFinal, tormenta,
+    // El kraken: si alguien de la colonia ya le ganó, y el premio de cada uno (una sola vez): 500 monedas, un sobre y la insignia.
+    krakenVencido: () => deTodos('cuentas').some((c) => (c['kraken.ganado'] || 0) > 0),
+    premioKraken() {
+      if (!s.me || s.ach['kraken:premio']) return null;
+      s.ach['kraken:premio'] = window.SKY.arDate();
+      s.coins += 500; s.sobres = (s.sobres || 0) + 1;
+      if (!s.owned.includes('kraken')) s.owned.push('kraken');
+      api.contar('kraken.premio');
+      save(); pushMe();
+      return { c: 500, s: 1, item: 'kraken' };
+    },
     hundioHoy(pid) { return !!achBarco(pid)['barco:' + diaBarco()]; },
     barcoPrimero() { return s.ach['barco:primero'] || null; },
     // Se escapó hoy y todavía no puede volver (el del 2/12 vuelve a la hora).

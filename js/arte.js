@@ -272,6 +272,14 @@ window.ARTE = (function () {
       <rect x="4" y="8" width="20" height="11" rx="5.5" fill="${k}"/>
       <path d="M12 12 c-1.6 -1.6 -4 0 -2 2 l2 1.8 2 -1.8 c2 -2 -.4 -3.6 -2 -2 Z" fill="${CR}" stroke-width="1"/></g>`],
 
+    // la insignia del kraken (premio de los que le ganaron): medalla con su ojo amarillo y dos tentáculos
+    kraken: [56, 80, () => `<path d="M13 2 H25 L31 34 H19 Z" fill="#8a5bb8"/><path d="M31 2 H43 L37 34 H25 Z" fill="#b48ad8"/>
+      <path d="M9 60 q-8 9 1 15 q6 3 8 -3" fill="none" stroke="#6b4a8c" stroke-width="4.5"/><path d="M47 60 q8 9 -1 15 q-6 3 -8 -3" fill="none" stroke="#6b4a8c" stroke-width="4.5"/>
+      <circle cx="28" cy="54" r="22" fill="#f3c15a"/><circle cx="28" cy="54" r="16.5" fill="#2b1d3a"/>
+      <path d="M16 54 Q28 43 40 54 Q28 65 16 54 Z" fill="#ffd24a"/><ellipse cx="28" cy="54" rx="2.2" ry="6.6" fill="#120a18" stroke="none"/>
+      <circle cx="31.5" cy="50.5" r="1.4" fill="#fff" stroke="none"/>
+      <path d="M12 47 l-3 -2 M44 47 l3 -2 M28 33.5 v-2.5" fill="none" stroke="#fffaf1" stroke-width="1.4"/>`],
+
     calavera: [42, 42, (k) => `<path d="M7 21 Q7 5 21 5 Q35 5 35 21 Q35 28 30 30 V37 H12 V30 Q7 28 7 21 Z" fill="${CR}"/>
       <ellipse cx="15" cy="21" rx="4.2" ry="4.8" fill="${INK}"/><ellipse cx="27" cy="21" rx="4.2" ry="4.8" fill="${INK}"/>
       <circle cx="16.4" cy="19.4" r="1.4" fill="#fff" stroke="none"/><circle cx="28.4" cy="19.4" r="1.4" fill="#fff" stroke="none"/>
