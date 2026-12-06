@@ -236,6 +236,17 @@ window.DATA = (function () {
       'Prepará algo para la mesa sin que te lo pidan. Foto de lo que preparaste.',
       'Dejá una notita en la mochila de alguien. Foto antes de guardarla.',
     ],
+    // Días de lluvia: la secreta de playa que te toque ese día se cambia por una de casa (si ya tenía foto, queda como estaba).
+    lluvia: ['2026-12-06'],
+    playa: /\b(arena|mar|protector|sombrilla|caracoles|atardecer)\b/i,
+    casa: [
+      'Armá un fuerte con almohadones y conseguí que alguien entre. Foto desde adentro.',
+      'Enseñale a alguien un juego de cartas que no conoce. Foto de la primera mano.',
+      'Conseguí que alguien se ponga algo tuyo sin explicarle por qué. Foto.',
+      'Sacá la foto más linda de la lluvia desde una ventana de la casa.',
+      'Ganale a alguien en cualquier juego de mesa (o inventá uno). Foto del resultado.',
+      'Tapá con una manta a alguien que se quedó dormido. Foto sin despertarle.',
+    ],
   };
 
   // Más coleccionables (además de las figuritas de misiones):

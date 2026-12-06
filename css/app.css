@@ -132,6 +132,12 @@ h2 { font-size: 1.2rem; }
 .cover .mirar { color: var(--on-sky); }
 .cover .mirar::before { border-color: var(--on-sky); }
 .a-playa { justify-self: center; color: var(--ink); text-decoration: none; }
+.mirar-grande { justify-self: center; display: inline-flex; align-items: center; gap: 12px; font-size: 1.45rem; padding: 15px 30px 15px 24px; margin: 4px 0; }
+.mirar-grande::before { border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink); }
+.mirar-grande:active { transform: translateY(3px); }
+.mirar-grande .ola { width: 46px; height: 22px; flex: none; animation: ola-vaiven 2.4s ease-in-out infinite; }
+@keyframes ola-vaiven { 50% { transform: translateX(4px) translateY(-1px); } }
+@media (prefers-reduced-motion: reduce) { .mirar-grande .ola { animation: none; } }
 body.quieto .cover > * { opacity: 0; pointer-events: none; }
 /* Mirar el mar: una capa que recibe los toques, y un "volver" discreto abajo. */
 .mirar-capa { position: fixed; inset: 0; z-index: 15; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

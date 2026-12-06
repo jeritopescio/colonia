@@ -623,7 +623,13 @@
     const lista = viaje ? P.viaje : P.todas;
     const n = Math.round((Date.parse(dia) - Date.parse(viaje ? P.viajeDesde : P.desde)) / 864e5);
     const orden = barajar(lista.length, 'secretas' + pid + (viaje ? 'viaje' : ''));
-    return [0, 1].map((k) => ({ id: `sec-${dia}-${k + 1}`, s: 'secreta', t: lista[orden[(n * 2 + k) % lista.length]], xp: P.xp }));
+    const casa = viaje && P.lluvia.includes(dia) ? barajar(P.casa.length, 'casa' + pid + dia) : null;
+    return [0, 1].map((k) => {
+      const id = `sec-${dia}-${k + 1}`;
+      let t = lista[orden[(n * 2 + k) % lista.length]];
+      if (casa && P.playa.test(t) && !(pid === S.me && S.photo(id))) t = P.casa[casa[k]];
+      return { id, s: 'secreta', t, xp: P.xp };
+    });
   }
   // Todas las que ya se destaparon, de la más nueva a la más vieja (las de hoy, solo si ya las miraste).
   function secretasHasta() {
@@ -1797,7 +1803,7 @@
         <div class="weather small">${esc(weatherLine(st))}</div>
         <div class="on-sky-soft small" id="oir" hidden>tocá la playa para escuchar</div>
         <button class="silencio small" id="silencio" hidden>🔕 ¿No se escucha? Si el celu está en silencio, tocá acá y suena igual</button>
-        <button class="btn ghost mirar" id="mirar">Mirar el mar</button>
+        ${botonMar('id="mirar"')}
         ${enElMarHTML()}
       </section>`;
       $('#enter').addEventListener('click', () => go(S.me ? 'hoy' : 'quien'));
@@ -1833,6 +1839,7 @@
       const enLaCasa = !rutaVisible() && SKY.arDate() > R.ultimoDia && SKY.arDate() <= SKY.TRIP.to;
       screen.innerHTML = `${top()}
         <p class="on-sky-soft como">Sacá la foto que pide cada misión: se vuelve figurita en tu álbum y te da monedas para tu altarcito${antesFoto ? `. Con ${D.FOTO.figus} figuritas aparecés en la foto del 8/12` : ''}.</p>
+        ${botonMar('data-ir-mar')}
         ${enLineaHTML()}
         ${enElMarHTML()}
         ${horaHTML()}
@@ -1850,8 +1857,7 @@
           ${S.secretSeen() ? `<div class="list">${hoyS.map((m) => mRow(m, 'No se la muestres a nadie')).join('')}</div>${atras ? `<a class="small" href="#album" style="color:var(--b-soft)">Tenés ${atras} ${atras === 1 ? 'pendiente' : 'pendientes'} de días anteriores</a>` : ''}`
             : `<div class="secret-cover"><span class="muted">Solo vos podés verlas.${me.trip ? '' : ' Valen desde donde estés.'}</span><button class="btn" id="seeSecret" style="--c:var(--lav)">Ver las de hoy</button></div>`}</div>
         ${loQueViene()}
-        ${enLaCasa ? '<button class="btn" data-juego style="--c:var(--lav)">Jugar a ¿Quién de la colonia…?</button>' : ''}
-        <a class="btn a-playa" href="#portada" style="--c:var(--celeste)">Ir a mirar el mar</a>`;
+        ${enLaCasa ? '<button class="btn" data-juego style="--c:var(--lav)">Jugar a ¿Quién de la colonia…?</button>' : ''}`;
       bindMissions(screen);
       const b = $('#seeSecret'); if (b) b.addEventListener('click', () => { S.seeSecret(); render(); });
     },
@@ -2383,6 +2389,8 @@
   }
 
   // ---------- mirar el mar ----------
+  // El botón grande (en el inicio y arriba de todo en Hoy).
+  function botonMar(attr) { return `<button class="btn mirar-grande" ${attr} style="--c:var(--celeste)"><svg class="ola" viewBox="0 0 64 30" aria-hidden="true"><g filter="url(#crayon)" fill="none" stroke="#43365a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12q7.5-9 15 0t15 0 15 0 13 0"/><path d="M3 23q7.5-9 15 0t15 0 15 0 13 0"/></g></svg><span>Mirar el mar</span></button>`; }
   // Se esconde todo, el horizonte sube y queda la playa. Tocar deja chispitas en espiral y una nota de la pentatónica de fa:
   // abajo, grave; arriba, aguda y más bajita. Dejar el dedo apoyado suma un colchón: arriba y abajo cambia la nota (del acorde,
   // de a un paso); a los costados, la oscilación (a la izquierda lenta, a la derecha rápida y más bajita).
