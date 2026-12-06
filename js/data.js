@@ -100,11 +100,14 @@ window.DATA = (function () {
     { id: 'meme-verano', s: 'memes', t: 'El meme del verano', xp: 30 },
   ];
 
+  // Clima a mano para la costa: gana sobre el pronóstico ese día (el pronóstico a veces no se entera de la lluvia).
+  const CLIMA = { '2026-12-06': 'lluvia' };
+
   // Misión del día: fija durante el viaje, rotativa antes.
   const DAILY_TRIP = {
     '2026-12-04': 'El primer mate de la ruta',
     '2026-12-05': 'El abrazo de bienvenida a Jose',
-    '2026-12-06': 'El mar antes de las 10',
+    '2026-12-06': 'Lo que se arma en la casa mientras llueve', // era "El mar antes de las 10": llovió
     '2026-12-07': 'Todos mirando el atardecer',
     '2026-12-08': 'La foto grupal antes de cerrar la casa',
   };
@@ -637,5 +640,5 @@ window.DATA = (function () {
   // Fotos subidas durante la beta (persona, misión, fecha). Las de misiones secretas no van acá.
   const VESTIGIOS = [['rochi', 'dia-2026-11-17', '17/11'], ['nico', 'dia-2026-11-17', '17/11'], ['nico', 'flor', '18/11'],
     ['jero', 'dia-2026-11-18', '18/11'], ['rochi', 'selfie-nueva', '18/11'], ['viqui', 'dia-2026-11-18', '18/11']];
-  return { CAMBIOS_FOTO, SUELDO, REAC_PAGA, VIENTO, PUNTOS, puntosRegalo, SEMANA, MARTES, DESAFIOS, precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, horaDel, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
+  return { CLIMA, CAMBIOS_FOTO, SUELDO, REAC_PAGA, VIENTO, PUNTOS, puntosRegalo, SEMANA, MARTES, DESAFIOS, precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, horaDel, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
 })();

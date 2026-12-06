@@ -112,7 +112,8 @@
     const w = SKY.weather;
     if (w && w.day === arDate() && w.rise) { s.rise = w.rise; s.set = w.set; s.noon = (w.rise + w.set) / 2; }
     const minute = SKY.override.minute ?? arMinute();
-    const kind = SKY.override.kind || (SKY.override.tormenta && 'tormenta') || (SKY.weather && SKY.weather.kind) || 'despejado';
+    const fijo = p === PLACES.costa && window.DATA && window.DATA.CLIMA && window.DATA.CLIMA[arDate()];
+    const kind = SKY.override.kind || (SKY.override.tormenta && 'tormenta') || fijo || (SKY.weather && SKY.weather.kind) || 'despejado';
     return { place: p, sun: s, minute, kind, weather: SKY.weather };
   }
 
