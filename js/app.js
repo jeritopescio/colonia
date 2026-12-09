@@ -491,9 +491,21 @@
       render();
     }));
   }
+  // Si la app quedó abierta desde antes de las 19 del 9/12, al volver a ella se recarga para que Feluchis pase al cielo.
+  if (!D.FELUCHIS.ya) document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && SKY.arNow().toISOString().slice(0, 16) >= D.FELUCHIS.desde) location.reload();
+  });
   function itemSheet(pid, el, editable) {
     const k = el.dataset.k, id = el.dataset.id, it = shopItem(id);
     const a = S.altar(pid);
+    // Feluchis en el cielo: solo la despedida (y, en tu altarcito, guardarla en el bolso).
+    if (id === 'feluchis-cielo') {
+      sheet(`<div class="feluchis-hoja"><div class="cielo-fel">${ARTE.item(id)}</div>
+        <h2>Buen viaje, Feluchis</h2><p class="cielo-tuyo">El cielo es tuyo.</p>
+        <div class="row" style="justify-content:center">${editable && pid === S.me ? '<button class="btn ghost" id="bag">Guardar en el bolso</button>' : ''}<button class="btn" data-close style="--c:var(--lav)">Cerrar</button></div></div>`,
+      (bg) => { const bag = bg.querySelector('#bag'); if (bag) bag.addEventListener('click', () => { S.setPlace(k, { off: 1 }); bg.remove(); render(); }); });
+      return;
+    }
     const inst = a.items.concat(a.refugio ? [a.refugio] : []).find((x) => x.k === k) || {};
     const cur = colorOf(inst.id ? inst : { id }, a.place[k]);
     const mine = pid === S.me;

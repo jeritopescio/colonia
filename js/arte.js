@@ -121,6 +121,16 @@ window.ARTE = (function () {
       <path d="M14 40 h24" fill="none" stroke="${CR}" stroke-width="3"/>`],
 
     tony: [60, 74, () => cat('#b8b6c4', '#6f6a80')],
+    // Feluchis en el cielo (9/12): una constelación con forma de gatito sentado. Las estrellas titilan cada una a su tiempo.
+    'feluchis-cielo': [124, 112, () => {
+      const E = [[30, 8, 3.4], [24, 31, 2.6], [41, 22, 2.2], [53, 10, 3.4], [58, 31, 2.6], [41, 45, 3], [37, 64, 2.4],
+        [44, 98, 2.8], [88, 98, 2.8], [87, 64, 2.4], [63, 49, 2.2], [106, 88, 2.2], [114, 64, 3.6]];
+      const L = [[1, 0], [0, 2], [2, 3], [3, 4], [1, 5], [5, 4], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 4], [8, 11], [11, 12]];
+      const linea = L.map(([a, b]) => `M${E[a][0]} ${E[a][1]} L${E[b][0]} ${E[b][1]}`).join(' ');
+      const brillo = (x, y, r) => `<path d="M${x} ${f(y - r * 2.4)} L${f(x + r * 0.5)} ${f(y - r * 0.5)} L${f(x + r * 2.4)} ${y} L${f(x + r * 0.5)} ${f(y + r * 0.5)} L${x} ${f(y + r * 2.4)} L${f(x - r * 0.5)} ${f(y + r * 0.5)} L${f(x - r * 2.4)} ${y} L${f(x - r * 0.5)} ${f(y - r * 0.5)} Z"/>`;
+      return `<path d="${linea}" fill="none" stroke="#fff3c4" stroke-width="1.6" stroke-dasharray="1.5 4.5" opacity=".85"/>
+        ${E.map(([x, y, r], i) => `<g class="estrella-fel" style="--d:-${(i * 0.73) % 3.1}s"><circle cx="${x}" cy="${y}" r="${f(r * 2.2)}" fill="#fff3c4" stroke="none" opacity=".14"/><g fill="#fffbe6" stroke="#5b4d72" stroke-width=".9">${brillo(x, y, r)}</g></g>`).join('')}`;
+    }],
     feluchis: [60, 74, () => cat('#f3d58f', '#c9a14e', '<path d="M38 12 l5 -3 v6 Z M38 12 l-5 -3 v6 Z" fill="#f7b3c6" stroke-width="1.2"/><circle cx="38" cy="12" r="1.6" fill="#f7b3c6" stroke-width="1"/>')],
     pompi: [74, 54, () => `<path d="M60 50 Q72 48 70 38 Q69 34 65 36 Q66 44 56 46 Z" fill="#f4a259"/>
       <path d="M10 50 Q6 28 34 26 Q66 24 66 46 Q66 51 60 51 H15 Q10 51 10 50 Z" fill="#f4a259"/>

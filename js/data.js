@@ -544,11 +544,11 @@ window.DATA = (function () {
     { id: 'antorchas', n: 'Antorchas de playa', p: 55, lv: 3, d: 'Ambientan, espantan mosquitos y se creen Hawái.' },
     { id: 'tulio', n: 'Tulio', sub: 'el salchicha de Pachi', p: 55, lv: 3, d: 'Mide lo que una cuadra y entra en todos lados.' },
     { id: 'tony', n: 'Tony', sub: 'el gato de Jero y Viqui', p: 55, lv: 3, d: 'Gris, flaco y con ojos de ámbar. Te mira como si le debieras plata.' },
-    { id: 'feluchis', n: 'Feluchis', sub: 'la gata de Jose', p: 55, lv: 3, d: 'Duerme con los ojos apretados y te juzga igual.' },
     { id: 'pompi', n: 'Pompi', sub: 'el gato de Juani', p: 55, lv: 3, d: 'Naranja, flaco y veloz. Cuando llegás, ya se fue.' },
     { id: 'renu', n: 'Renu', sub: 'la perrita de Nachote', p: 55, lv: 3, d: 'Olfato de bretona: detecta un asado a tres balnearios.' },
     { id: 'leda', n: 'Leda', sub: 'la perra de Rochi', p: 55, lv: 3, d: 'Cabeza de huevo, corazón de dulce de leche.' },
     { id: 'pure', n: 'Puré', sub: 'la perra de Sofi', p: 55, lv: 3, d: 'Petisa, con orejas de antena. Se duerme en cualquier asiento de auto, de copiloto.' },
+    { id: 'feluchis', n: 'Feluchis', sub: 'la gata de Jose', p: 55, lv: 3, d: 'Duerme con los ojos apretados y te juzga igual.' },
     { id: 'luna', n: 'Luna', sub: 'la perra de Grego', p: 55, lv: 3, d: 'Color caramelo y patas cortas. Se sienta derechita y espera con modales.' },
     { id: 'kuky', n: 'Kuky', sub: 'la perra del Chino', p: 55, lv: 3, d: 'Redondita y peluda. Cruza las patas como una señora y mira todo con ojos de miel.' },
     { id: 'marihuana', n: 'Planta de marihuana', p: 60, lv: 3, d: 'Creció sola, dice. Da sombra, risas y hambre.' },
@@ -584,6 +584,8 @@ window.DATA = (function () {
     // venta = cuánto te dan si lo vendés (sin venta, el 80% del precio).
     { id: 'mellis', n: 'Cartel de mellis sueltas', p: 0, venta: 100, lv: 1, unico: true, d: 'Señalización oficial de la Costa: por esta playa andan dos mellis sueltas. Del cumple de las mellis, 26/11/2026.' },
     { id: 'kraken', n: 'Insignia del Kraken', p: 0, venta: 250, lv: 1, unico: true, d: 'La insignia de los que vencieron al kraken en la tormenta del 3/12. El ojo amarillo ya no mira a nadie.' },
+    // Feluchis, la gata de Jose, murió el 8/12. Quien la tenía en su altarcito ahora tiene su constelación (ALIAS feluchis).
+    { id: 'feluchis-cielo', n: 'Feluchis', sub: 'la gata de Jose', p: 0, venta: 0, lv: 1, unico: true, z: 'cielo', d: 'Buen viaje, Feluchis. El cielo es tuyo.' },
     { id: 'holandes', n: 'Bandera del Holandés', p: 0, venta: 100, lv: 1, unico: true, d: 'La bandera del Holandés Laburante, el barco fantasma que vino a llevarse las vacaciones. Lo hundieron a puro dedo desde la orilla.' },
   ];
   // Regalos de cumpleaños: cuando llega de regalo una de estas cosas, se abre con un saludo grande y papelitos.
@@ -651,5 +653,15 @@ window.DATA = (function () {
   // Fotos subidas durante la beta (persona, misión, fecha). Las de misiones secretas no van acá.
   const VESTIGIOS = [['rochi', 'dia-2026-11-17', '17/11'], ['nico', 'dia-2026-11-17', '17/11'], ['nico', 'flor', '18/11'],
     ['jero', 'dia-2026-11-18', '18/11'], ['rochi', 'selfie-nueva', '18/11'], ['viqui', 'dia-2026-11-18', '18/11']];
-  return { CLIMA, CAMBIOS_FOTO, SUELDO, REAC_PAGA, VIENTO, PUNTOS, puntosRegalo, SEMANA, MARTES, DESAFIOS, precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, horaDel, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
+  // Feluchis, la gata de Jose, murió el 8/12. Desde FELUCHIS.desde (hora argentina) sale del kiosco y de la arena, y quien
+  // la tenía en su altarcito pasa a tener su constelación (ALIAS feluchis → feluchis-cielo). Se decide al abrir la app.
+  const FELUCHIS = { desde: '2026-12-09T19:00' };
+  FELUCHIS.ya = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16) >= FELUCHIS.desde;
+  if (FELUCHIS.ya) {
+    delete MASCOTAS.feluchis;
+    SHOP.splice(SHOP.findIndex((x) => x.id === 'feluchis'), 1);
+    ALIAS.feluchis = 'feluchis-cielo';
+  }
+
+  return { FELUCHIS, CLIMA, CAMBIOS_FOTO, SUELDO, REAC_PAGA, VIENTO, PUNTOS, puntosRegalo, SEMANA, MARTES, DESAFIOS, precioVenta, CUMPLES, LOGROS, BARCO, SIRENA, SALVAVIDAS, HORA, horaDel, CAPSULA, PREMIOS, WRAPPED, MASCOTAS, MIMOS, LOTES, BOTELLA_AMIGO, RACHA, xpRegalo, PEOPLE, LEVELS, SERIES, COSTA, MISSIONS, DAILY_TRIP, DAILY_FIJA, DAILY_POOL, DAILY_ENTRE, DAILY_LEJOS, DAILY_PROPIA, DUO, RUTA, JUEGO, CAPITULOS, COLECCION, BONOS, HALLAZGOS, SECRETAS, ACH, SHOP, ALIAS, COLORS, FOTO, CARTAS_V, VESTIGIOS };
 })();
